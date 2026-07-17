@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin portal</p>
+      <h1>Supplier performance</h1>
+      <p class="topbar-copy">Rolling performance scores for all suppliers. Scores below {{ min_score }} are automatically excluded from AI selection.</p>
+    </div>
+    <div>
+      <span>Min AI threshold: <strong>{{ min_score }} / 5.0</strong></span>
+    </div>
+  </div>
+
+  <!-- At-risk suppliers alert -->
+  {% set at_risk = suppliers|selectattr('score','lt', min_score)|list %}
+  {% if at_risk %}
+  <div>
+    <strong>Warning {{ at_risk|length }} supplier{{ 's' if at_risk|length > 1 else '' }} below minimum threshold</strong> -
+    {% for s in at_risk %}{{ s.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+    are currently excluded from AI supplier selection.
+  </div>
+  {% endif %}
+
+  <!-- Summary stats -->
+  <div class="grid">
+    <div class="stat-card">
+      <p class="stat-label">Total suppliers</p>
+      <strong>{{ suppliers|length }}</strong>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Active in AI engine</p>
+      <strong>{{ suppliers|selectattr('score','ge', min_score)|list|length }}</strong>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">At risk / excluded</p>
+      <strong>{{ at_risk|length }}</strong>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Avg score (all)</p>
+      {% set avg = (suppliers|sum(attribute='score') / suppliers|length)|round(2) %}
+      <strong>{{ avg }} / 5.0</strong>
+    </div>
+  </div>
+
+  <!-- Supplier score cards -->
+  <section class="panel">
+    <div class="panel-head"><h2>All supplier scores</h2><p>Sorted by score descending. Click a row to view event history.</p></div>
+
+    {% for s in suppliers|sort(attribute='score', reverse=True) %}
+    {% set is_risk = s.score < min_score %}
+    {% set score_class = 'high' if s.score >= 4 else 'mid' if s.score >= min_score else 'low' %}
+    <div>
+      <div>
+        <div>
+          <div>
+            <strong>{{ s.name }}</strong>
+            <span class="status-chip {{ 'risk' if is_risk else 'active' }}">{{ 'Warning At risk' if is_risk else 'OK Active' }}</span>
+            <span class="score-badge {{ score_class }}">* {{ s.score }}</span>
+          </div>
+          <div>{{ s.id }} &nbsp;-&nbsp; Base: {{ s.baseCity }}</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar {{ score_class }}"></div>
+          </div>
+        </div>
+
+        <!-- Score breakdown from history -->
+        <div>
+          {% set history = score_history.get(s.id, []) %}
+          {% if history %}
+          <p>Recent events</p>
+          {% for ev in history[:3] %}
+          <div class="hist-mini">
+            <span>{{ ev.event }}</span>
+            <span class="{{ 'impact-pos' if ev.impact > 0 else 'impact-neg' if ev.impact < 0 else '' }}">
+              {{ '+' if ev.impact > 0 else '' }}{{ ev.impact if ev.impact != 0 else '-' }}
+            </span>
+          </div>
+          {% endfor %}
+          {% else %}
+          <p class="hist-mini">No events recorded yet.</p>
+          {% endif %}
+        </div>
+
+        <!-- Actions -->
+        <div>
+          {% if is_risk %}
+          <button class="primary-button">
+            Suspend from AI
+          </button>
+          <button class="ghost-button">
+            Override score
+          </button>
+          {% else %}
+          <button class="ghost-button">
+            View full history
+          </button>
+          <button class="ghost-button">
+            Override score
+          </button>
+          {% endif %}
+          <a href="{{ url_for('admin.export_bookings_csv') }}">Export CSV</a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- Score legend -->
+  <div class="inline-card">
+    <strong>Score legend:</strong>
+    <span><span>* 4.0-5.0</span> - High performer, fully eligible</span>
+    <span><span>* {{ min_score }}-3.9</span> - Active but monitor closely</span>
+    <span><span>* &lt; {{ min_score }}</span> - Excluded from AI selection</span>
+  </div>
+</div>
+{% endblock %}

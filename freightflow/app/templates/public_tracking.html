@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% if booking %}Track shipment {{ booking.ref }}{% else %}Tracking number not found{% endif %} - FreightFlow Nexus</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+  
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ffn-sa-map.css') }}"/>
+  
+  
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=5"></head>
+<body>
+<div class="shell">
+  <a href="/" class="brand">
+    <div class="brand-mark">FF</div>
+    <div>
+      <strong>FreightFlow Nexus</strong><br>
+      <span>Shipment tracking</span>
+    </div>
+  </a>
+
+  {% if not booking %}
+  <div class="card">
+    <p class="eyebrow">Tracking reference</p>
+    <h1>Tracking number not found</h1>
+    <p>We could not find a shipment for <strong>{{ ref }}</strong>. Please check the reference number and try again.</p>
+    <a href="/" class="share-btn">Back to home</a>
+  </div>
+  {% else %}
+  <!-- Header card -->
+  <div class="card">
+    <div>
+      <div>
+        <p class="eyebrow">Tracking reference</p>
+        <h1>{{ booking.ref }}</h1>
+        <p>{{ booking.route }}</p>
+      </div>
+      <span class="live-badge"><span class="live-dot"></span>LIVE TRACKING</span>
+    </div>
+
+    <div>
+      <span class="stat-pill" id="eta-pill">ETA: calculating...</span>
+      <span class="stat-pill" id="speed-pill">Speed: - km/h</span>
+      <span class="stat-pill">
+        {{ booking.status }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div class="card">
+    <div class="ffn-sa-map-shell compact" data-origin="{{ booking.collectionCity or 'Johannesburg, GP' }}" data-destination="{{ booking.deliveryCity or 'Durban, KZN' }}" data-current="{{ booking.currentCity or 'Pietermaritzburg' }}" data-status="{{ booking.status }}" data-summary="{{ booking.route }} - public live tracking">
+      <div class="ffn-sa-map"></div>
+    </div>
+    <p id="map-coords">Connecting to live feed</p>
+    <div id="location-log"></div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="card">
+    <h2>Delivery progress</h2>
+    {% set confirmed_statuses = ['Confirmed','Pending Dispatch','Awaiting Operations Review','Accepted - Awaiting Assignment','Driver Assigned','Ready for Collection','Navigating to Collection','Collected','In Transit','Approaching Destination','Delivered','Closed'] %}
+    {% set collected_statuses = ['Collected','In Transit','Approaching Destination','Delivered','Closed'] %}
+    {% set transit_statuses = ['In Transit','Approaching Destination','Delivered','Closed'] %}
+    {% set delivered_statuses = ['Delivered','Closed'] %}
+    {% set steps = [
+      ('Booking confirmed', booking.createdAt, booking.status in confirmed_statuses, False),
+      ('Cargo collected', booking.collectedAt, booking.status in collected_statuses, booking.status == 'Navigating to Collection'),
+      ('In transit', booking.collectedAt, booking.status in transit_statuses, booking.status == 'Collected'),
+      ('Delivered', booking.deliveredAt, booking.status in delivered_statuses, booking.status == 'Approaching Destination'),
+    ] %}
+    {% for label, ts, done, active in steps %}
+    <div class="timeline-step">
+      <div>
+        <div class="step-dot {% if done %}done{% elif active %}active{% endif %}"></div>
+        {% if not loop.last %}<div class="step-line {% if done %}done{% endif %}"></div>{% endif %}
+      </div>
+      <div>
+        <strong>{{ label }}</strong>
+        {% if ts %}<p>{{ ts }}</p>{% endif %}
+        {% if active %}<p>Active Currently here</p>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Shipment details -->
+  <div class="card">
+    <h2>Shipment details</h2>
+    <div class="sum-row"><span>Route</span><strong>{{ booking.route }}</strong></div>
+    <div class="sum-row"><span>Supplier</span><strong>{{ booking.supplier }}</strong></div>
+    <div class="sum-row"><span>Cargo</span><strong>{{ booking.pieces }} {{ booking.unitType }} - {{ booking.commodity }}</strong></div>
+    {% if booking.dcSlotDate %}
+    <div class="sum-row"><span>Expected delivery</span><strong>{{ booking.dcSlotDate }} at {{ booking.dcSlotTime }}</strong></div>
+    {% endif %}
+  </div>
+
+  <!-- Share -->
+  <div>
+    <button class="share-btn" onclick="shareLink()">Link Share this tracking link</button>
+    <p>No login required - Valid for the duration of this shipment</p>
+  </div>
+
+  <div class="footer">
+    <p>Powered by <strong>FreightFlow Nexus</strong> - South Africa's digital freight marketplace</p>
+    <p>Questions? <a href="mailto:support@movement.com">support@movement.com</a></p>
+  </div>
+</div>
+
+  {% endif %}
+
+{% if booking %}
+<script>
+const socket = io();
+const bookingRef = "{{ booking.ref }}";
+const log = document.getElementById('location-log');
+
+socket.on('connect', () => {
+  socket.emit('subscribe_tracking', { booking_ref: bookingRef });
+  appendLog('Connected to live tracking...', '#16a34a');
+});
+
+socket.on('location_update', data => {
+  if(data.booking_ref !== bookingRef) return;
+  document.getElementById('map-coords').textContent = `${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`;
+  const mapLabel = document.getElementById('map-label');
+  if (mapLabel) mapLabel.textContent = 'Truck Driver is moving';
+  document.getElementById('speed-pill').textContent = `Speed: ${data.speed} km/h`;
+  document.getElementById('eta-pill').textContent = `ETA: ${data.eta || 'calculating...'}`;
+  appendLog(`[${data.timestamp}] ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} - ${data.speed}km/h`, '#155FA0');
+});
+
+socket.on('qr_event', data => {
+  if(data.booking_ref !== bookingRef) return;
+  const msgs = { collect:'OK Cargo collected - driver on the way', deliver:'Cargo Delivery confirmed at destination' };
+  appendLog(msgs[data.event] || data.event, '#16a34a');
+});
+
+function appendLog(text, color){
+  log.innerHTML = `<span>${text}</span>\n` + log.innerHTML;
+}
+
+function shareLink(){
+  const url = window.location.href;
+  if(navigator.share){
+    navigator.share({ title: 'Track shipment {{ booking.ref }}', url });
+  } else {
+    navigator.clipboard.writeText(url).then(() => alert('Link copied to clipboard!'));
+  }
+}
+</script>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/ffn-sa-map.js') }}"></script>
+{% if google_maps_key %}<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_key }}&v=weekly&callback=initFfnSaMaps" async defer></script>{% endif %}
+</body>
+</html>

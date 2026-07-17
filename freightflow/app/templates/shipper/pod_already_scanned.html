@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div>Warning</div>
+  <h1>Already Scanned</h1>
+  <p class="muted">This POD QR code for booking <strong>{{ booking.ref }}</strong> has already been used to confirm delivery.</p>
+  <p>If this is unexpected, please contact the customer immediately.</p>
+</div>
+{% endblock %}

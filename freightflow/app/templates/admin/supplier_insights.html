@@ -1,0 +1,681 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="stack page-space">
+
+{# -- HEADER ------------------------------------------------------------ #}
+<div class="topbar">
+  <div>
+    <p class="eyebrow">Admin - Analytics</p>
+    <h1>Supplier Insights AI</h1>
+    <p class="topbar-copy">Full command centre - performance, financials, fleet health, risk intelligence and audit trail across all {{ insights|length }} suppliers.</p>
+  </div>
+  <div>
+    {% if at_risk %}<span>Warning {{ at_risk|length }} at risk</span>{% endif %}
+    {% if trending_down_count %}<span>Trend {{ trending_down_count }} trending down</span>{% endif %}
+    {% if doc_warnings %}<span>Doc {{ doc_warnings }} doc expiry</span>{% endif %}
+    <a href="{{ url_for('admin.export_bookings_csv') }}" class="qa export">Download Export CSV</a>
+    <span>09 Apr 2026 08:00</span>
+  </div>
+</div>
+
+{# -- KPI STRIP --------------------------------------------------------- #}
+<div class="ins-grid">
+  <div class="kpi g">
+    <span class="kpi-icon">Company</span>
+    <p class="kpi-l">Active suppliers</p>
+    <p class="kpi-n">{{ insights|selectattr('status','eq','Active')|list|length }}<span>/{{ insights|length }}</span></p>
+    <p class="kpi-s">{{ at_risk|length }} at risk &middot; {{ trending_down_count }} trending down</p>
+  </div>
+  <div class="kpi b">
+    <span class="kpi-icon">Money</span>
+    <p class="kpi-l">Platform revenue</p>
+    <p class="kpi-n">{{ zar(total_platform_revenue) }}</p>
+    <p class="kpi-s">{{ insights|sum(attribute='totalBookings') }} total bookings</p>
+  </div>
+  <div class="kpi g">
+    <span class="kpi-icon">Payout</span>
+    <p class="kpi-l">Total paid out</p>
+    <p class="kpi-n">{{ zar(total_paid_out) }}</p>
+    <p class="kpi-s">{{ insights|selectattr('totalPaid','gt',0)|list|length }} suppliers paid</p>
+  </div>
+  {% set avg_score = ((insights|sum(attribute="score") / insights|length)|round(1)) if insights|length > 0 else 0 %}
+  <div class="kpi {% if avg_score >= 4.0 %}g{% elif avg_score >= 3.0 %}a{% else %}r{% endif %}">
+    <span class="kpi-icon">*</span>
+    <p class="kpi-l">Avg score</p>
+    <p class="kpi-n">{{ avg_score }}</p>
+    <p class="kpi-s">Threshold: {{ min_score }} &middot; Platform avg: {{ bench.avgScore }}</p>
+  </div>
+  <div class="kpi {% if insights|sum(attribute='openReports') > 0 %}r{% else %}g{% endif %}">
+    <span class="kpi-icon">Alert</span>
+    <p class="kpi-l">Open disputes</p>
+    <p class="kpi-n">{{ insights|sum(attribute='openReports') }}</p>
+    <p class="kpi-s">Across {{ insights|selectattr('openReports','gt',0)|list|length }} suppliers</p>
+  </div>
+  <div class="kpi a">
+    <span class="kpi-icon">List</span>
+    <p class="kpi-l">Invoices outstanding</p>
+    <p class="kpi-n">{{ insights|sum(attribute='posPending') }}</p>
+    <p class="kpi-s">POs awaiting supplier invoice upload</p>
+  </div>
+  {% set avg_accept = ((insights|sum(attribute="acceptanceRate") / insights|length)|round(0)|int) if insights|length > 0 else 0 %}
+  <div class="kpi {% if avg_accept >= 85 %}g{% elif avg_accept >= 70 %}a{% else %}r{% endif %}">
+    <span class="kpi-icon">OK</span>
+    <p class="kpi-l">Avg acceptance rate</p>
+    <p class="kpi-n">{{ avg_accept }}%</p>
+    <p class="kpi-s">Platform avg: {{ bench.avgAcceptanceRate }}%</p>
+  </div>
+  <div class="kpi {% if doc_warnings > 0 %}b{% else %}g{% endif %}">
+    <span class="kpi-icon">Doc</span>
+    <p class="kpi-l">Doc expiry warnings</p>
+    <p class="kpi-n">{{ doc_warnings }}</p>
+    <p class="kpi-s">Documents expiring within 60 days</p>
+  </div>
+</div>
+
+{# -- INTELLIGENCE ALERTS ----------------------------------------------- #}
+{% set all_alerts = [] %}
+{% for s in insights %}
+  {% if s.score < min_score %}{% set _ = all_alerts.append(('r', '', s.name, 'Score ' ~ s.score ~ ' is BELOW the AI threshold (' ~ min_score ~ '). Excluded from auto-allocation.', s.id)) %}{% endif %}
+  {% if s.trendingDown %}{% set _ = all_alerts.append(('a', 'Trend', s.name, 'Trending down - ' ~ s.scoreHistory|selectattr('impact','lt',0)|list|length ~ ' negative score events. Intervention recommended.', s.id)) %}{% endif %}
+  {% for d in s.expiringDocs %}{% set _ = all_alerts.append(('b', 'Doc', s.name, d.name ~ ' expires in ' ~ d.daysLeft ~ ' days (' ~ d.expiry ~ '). Action required.', s.id)) %}{% endfor %}
+  {% if s.lastBookingDaysAgo >= 14 %}{% set _ = all_alerts.append(('a', 'Idle', s.name, 'No bookings in ' ~ s.lastBookingDaysAgo ~ ' days. Supplier may be inactive or unavailable.', s.id)) %}{% endif %}
+{% endfor %}
+{% if all_alerts %}
+<section class="panel">
+  <div>
+    <p>Warning Intelligence alerts ({{ all_alerts|length }})</p>
+    <button onclick="toggleAlerts()" id="alert-toggle">Hide</button>
+  </div>
+  <div id="alert-body">
+    {% for cls, icon, name, msg, sid in all_alerts %}
+    <div class="alert {{ cls }}">
+      <span>{{ icon }}</span>
+      <div><strong>{{ name }}</strong> - {{ msg }}</div>
+      <button onclick="toggleDrill('drill-{{ sid }}')" class="qa">Drill down</button>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# -- CHARTS ROW -------------------------------------------------------- #}
+<div class="ins-grid-3">
+  <section class="panel">
+    <div class="panel-head"><h2>Performance scores</h2><p>vs {{ min_score }} threshold</p></div>
+    <div class="cbox"><canvas id="scoreChart"></canvas></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Revenue share</h2><p>Total platform bookings</p></div>
+    <div class="cbox"><canvas id="revenueChart"></canvas></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Acceptance rate</h2><p>vs on-time delivery %</p></div>
+    <div class="cbox"><canvas id="acceptChart"></canvas></div>
+  </section>
+</div>
+
+{# -- MONTHLY TRENDS (line chart) --------------------------------------- #}
+<section class="panel">
+  <div class="panel-head">
+    <h2>Monthly booking trends</h2>
+    <p>6-month revenue trajectory per supplier</p>
+  </div>
+  <div>
+    {% for s in insights %}
+    <button class="dtab active" id="mtab-{{ s.id }}" onclick="toggleMonthly('{{ s.id }}', this)">{{ s.name.split()[0] }}</button>
+    {% endfor %}
+  </div>
+  <div class="cbox"><canvas id="monthlyChart"></canvas></div>
+</section>
+
+{# -- SCORE TRAJECTORY (line chart) ------------------------------------- #}
+<section class="panel">
+  <div class="panel-head">
+    <h2>Score trajectory</h2>
+    <p>6-week rolling score - direction matters as much as the number</p>
+  </div>
+  <div class="cbox"><canvas id="trajectoryChart"></canvas></div>
+  <div>
+    {% for s in insights %}
+    <div>
+      <span></span>
+      {{ s.name.split()[0] }}
+      {% set last = s.trajectory[-1] if s.trajectory else s.score %}
+      {% set first = s.trajectory[0] if s.trajectory else s.score %}
+      {% if last > first %}<span class="trend-up">up</span>
+      {% elif last < first %}<span class="trend-dn">down</span>
+      {% else %}<span class="trend-fl">-</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# -- LEAGUE TABLE ------------------------------------------------------ #}
+<section class="panel">
+  <div>
+    <div>
+      <h2>Supplier league table</h2>
+      <p class="muted">Ranked by score. Click any row to expand full drill-down.</p>
+    </div>
+    <div>
+      <input id="sup-search" placeholder="Search..." oninput="filterLeague(this.value)"
+       >
+      <select id="sort-select" onchange="sortLeague(this.value)"
+       >
+        <option value="score">Sort: Score</option>
+        <option value="revenue">Sort: Revenue</option>
+        <option value="acceptance">Sort: Acceptance</option>
+        <option value="ontime">Sort: On-time</option>
+      </select>
+      <label>
+        <input type="checkbox" id="bulk-all" onchange="toggleBulkAll(this)"> Select all
+      </label>
+      <button onclick="bulkAction('flag')" class="qa danger">Flag Flag selected</button>
+      <button onclick="bulkAction('clear')" class="qa">OK Clear selected</button>
+    </div>
+  </div>
+
+  <div class="lt-head">
+    <span></span><span>Supplier</span><span>Score</span><span>On-time</span>
+    <span>Accept.</span><span class="lt-hide">Revenue</span>
+    <span class="lt-hide">Fleet util</span><span>Status</span><span>Actions</span>
+  </div>
+
+  <div id="league-body">
+  {% for s in insights %}
+  {% set rank = loop.index %}
+  <div class="lt-row sup-row" data-name="{{ s.name|lower }}" data-score="{{ s.score }}"
+    data-revenue="{{ s.totalRevenue }}" data-acceptance="{{ s.acceptanceRate }}" data-ontime="{{ s.onTimePct }}"
+    onclick="toggleDrill('drill-{{ s.id }}')">
+
+    <div>
+      <input type="checkbox" class="bulk-cb" data-id="{{ s.id }}" onclick="event.stopPropagation()">
+      {% if rank==1 %}<div class="medal g">1</div>
+      {% elif rank==2 %}<div class="medal s">2</div>
+      {% elif rank==3 %}<div class="medal b">3</div>
+      {% else %}<div class="medal n">{{ rank }}</div>{% endif %}
+    </div>
+
+    <div>
+      <div>
+        <strong>{{ s.name }}</strong>
+        {% if s.openReports > 0 %}<span>{{ s.openReports }} dispute</span>{% endif %}
+        {% if s.trendingDown %}<span>Trend trending</span>{% endif %}
+        {% if s.expiringDocs %}<span>Doc doc expiry</span>{% endif %}
+      </div>
+      <p class="muted">{{ s.baseCity }} &middot; {{ s.driverCount }} driver{{ 's' if s.driverCount != 1 }} &middot; last booking {% if s.lastBookingDaysAgo == 0 %}today{% elif s.lastBookingDaysAgo == 1 %}yesterday{% else %}{{ s.lastBookingDaysAgo }}d ago{% endif %}</p>
+      <!-- Score benchmarks -->
+      <div>
+        <span class="bchip {{ 'pos' if s.scoreVsAvg >= 0 else 'neg' }}">{{ '+' if s.scoreVsAvg >= 0 else '' }}{{ s.scoreVsAvg }} vs avg</span>
+        <span class="bchip {{ 'pos' if s.acceptanceVsAvg >= 0 else 'neg' }}">accept {{ '+' if s.acceptanceVsAvg >= 0 else '' }}{{ s.acceptanceVsAvg }}%</span>
+      </div>
+    </div>
+
+    <div>
+      <span>{{ s.score }}</span>
+      <div class="sb"><div class="sb-f"></div></div>
+      <!-- Score trajectory mini -->
+      {% if s.trajectory %}
+      {% set tstart = s.trajectory[0] %} {% set tend = s.trajectory[-1] %}
+      <span>
+        {% if tend > tstart %}up{% elif tend < tstart %}down{% else %}-{% endif %} {{ tstart }}->{{ tend }}
+      </span>
+      {% endif %}
+    </div>
+
+    <div>
+      <strong>{{ s.onTimePct }}%</strong>
+      <p class="muted">
+        <span class="bchip {{ 'pos' if s.onTimeVsAvg >= 0 else 'neg' }}">{{ '+' if s.onTimeVsAvg >= 0 else '' }}{{ s.onTimeVsAvg }}%</span>
+      </p>
+    </div>
+
+    <div>
+      <strong>{{ s.acceptanceRate }}%</strong>
+      <p class="muted">{{ s.rejectionRate }}% rejected</p>
+    </div>
+
+    <div class="lt-hide">
+      <strong>{{ zar(s.totalRevenue) }}</strong>
+      <p class="muted">avg {{ zar(s.avgBookingValue) }}/bkg</p>
+    </div>
+
+    <div class="lt-hide">
+      <!-- SVG utilisation gauge ring -->
+      <svg width="44" height="44" viewBox="0 0 44 44">
+        <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(0,0,0,.08)" stroke-width="4"/>
+        <circle cx="22" cy="22" r="17" fill="none"
+          stroke="{% if s.fleetUtilPct >= 70 %}#2f6c57{% elif s.fleetUtilPct >= 40 %}#e8a000{% else %}var(--red){% endif %}"
+          stroke-width="4" stroke-dasharray="{{ (s.fleetUtilPct / 100 * 106.8)|round(1) }} 106.8"
+          stroke-linecap="round" class="gauge-ring"/>
+        <text x="22" y="26" text-anchor="middle" font-size="9" font-weight="700"
+          fill="{% if s.fleetUtilPct >= 70 %}#2f6c57{% elif s.fleetUtilPct >= 40 %}#e8a000{% else %}var(--red){% endif %}">{{ s.fleetUtilPct }}%</text>
+      </svg>
+      <p class="muted">fleet util</p>
+    </div>
+
+    <div>
+      <span>{{ s.status }}</span>
+      <p class="muted">invoice {{ s.avgInvoiceDays }}d avg</p>
+    </div>
+
+    <div onclick="event.stopPropagation()">
+      <a href="{{ url_for('admin.supplier_risk') }}" class="qa" title="Scores">Chart</a>
+      <a href="{{ url_for('admin.executive_reports') }}" class="qa" title="Payouts">Payout</a>
+      {% if s.status in ('Active','At Risk') %}
+      <form method="POST" action="{{ url_for('admin.flag_supplier', sid=s.id) }}">
+        <button type="submit" class="qa danger" title="Flag">Flag</button>
+      </form>
+      {% else %}
+      <form method="POST" action="{{ url_for('admin.approve_supplier', sid=s.id) }}">
+        <button type="submit" class="qa" title="Clear flag">OK</button>
+      </form>
+      {% endif %}
+      <button class="qa" onclick="toggleDrill('drill-{{ s.id }}',event)" title="Expand">Download</button>
+    </div>
+  </div>
+
+  {# -- DRILL-DOWN PANEL ----------------------------------------------- #}
+  <div id="drill-{{ s.id }}" class="drill">
+    <div class="drill-tabs">
+      <button class="dtab active" onclick="switchTab('{{ s.id }}','overview',this)">Overview</button>
+      <button class="dtab" onclick="switchTab('{{ s.id }}','financial',this)">Financials</button>
+      <button class="dtab" onclick="switchTab('{{ s.id }}','drivers',this)">Drivers</button>
+      <button class="dtab" onclick="switchTab('{{ s.id }}','docs',this)">Documents</button>
+      <button class="dtab" onclick="switchTab('{{ s.id }}','notes',this)">Notes {% if s.notes %}<span>{{ s.notes|length }}</span>{% endif %}</button>
+    </div>
+
+    {# Overview tab #}
+    <div id="tab-{{ s.id }}-overview" class="dpane active">
+      <div class="ins-grid-3">
+        <div>
+          <p>KPI benchmarks vs platform avg</p>
+          {% for label, val, avg, unit in [
+            ('Score', s.score, bench.avgScore, ''),
+            ('On-time rate', s.onTimePct, bench.avgOnTimePct, '%'),
+            ('Acceptance rate', s.acceptanceRate, bench.avgAcceptanceRate, '%'),
+            ('Avg booking value', s.avgBookingValue, bench.avgBookingValue, 'R'),
+            ('Invoice turnaround', s.avgInvoiceDays, bench.avgInvoiceDays, 'd'),
+            ('Fleet utilisation', s.fleetUtilPct, bench.avgFleetUtil, '%'),
+          ] %}
+          <div>
+            <span class="muted">{{ label }}</span>
+            <div>
+              <strong>{% if unit == 'R' %}R {{ val|int|string }}{% else %}{{ val }}{{ unit }}{% endif %}</strong>
+              {% set diff = val - avg %}
+              <span class="bchip {{ 'pos' if diff >= 0 else 'neg' }}">
+                {% if unit == 'R' %}{{ '+R' if diff >= 0 else '-R' }}{{ diff|abs|int }}{% else %}{{ '+' if diff >= 0 else '' }}{{ diff|round(1) }}{{ unit }}{% endif %}
+              </span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div>
+          <p>Recent score events</p>
+          {% for e in s.scoreHistory %}
+          <div>
+            <div><span>{{ e.event }}</span><span class="muted">{{ e.date }}</span></div>
+            <span>
+              {% if e.impact > 0 %}+{% endif %}{{ e.impact }}
+            </span>
+          </div>
+          {% else %}<p class="muted">No events recorded.</p>{% endfor %}
+        </div>
+        <div>
+          <p>Monthly trend (bookings)</p>
+          <div class="cbox"><canvas id="mini-{{ s.id }}"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    {# Financials tab #}
+    <div id="tab-{{ s.id }}-financial" class="dpane">
+      <div class="ins-grid-3">
+        <div>
+          <p>Earnings summary</p>
+          {% set bk = s.banking %}
+          <div>
+            <div><span class="muted">Total revenue</span><strong>{{ zar(s.totalRevenue) }}</strong></div>
+            <div><span class="muted">Platform fee (10%)</span><strong>- {{ zar((s.totalRevenue * 0.1)|int) }}</strong></div>
+            <div><span class="muted">Net earned</span><strong>{{ zar((s.totalRevenue * 0.9)|int) }}</strong></div>
+            <div><span class="muted">Total paid out</span><strong>{{ zar(s.totalPaid) }}</strong></div>
+            <div><span class="muted">Outstanding</span><strong>{{ zar(((s.totalRevenue * 0.9)|int - s.totalPaid)|int) }}</strong></div>
+          </div>
+          <p>Banking details</p>
+          {% if bk.bank %}
+          <div>
+            <div><strong>{{ bk.accountHolder }}</strong></div>
+            <div class="muted">{{ bk.bank }} &middot; {{ bk.accountType }}</div>
+            <div class="muted">Branch: {{ bk.branchCode }} &middot; Acc: ---{{ bk.accountNumber[-4:] if bk.accountNumber else 'N/A' }}</div>
+          </div>
+          {% else %}<p>Warning No banking details on file.</p>{% endif %}
+        </div>
+        <div>
+          <p>Invoice performance</p>
+          <div>
+            <div><span class="muted">Avg invoice turnaround</span><strong>{{ s.avgInvoiceDays }} days</strong></div>
+            <div><span class="muted">Platform average</span><strong>{{ bench.avgInvoiceDays }} days</strong></div>
+            <div><span class="muted">POs pending invoice</span><strong>{{ s.posPending }}</strong></div>
+          </div>
+        </div>
+        <div>
+          <p>Revenue by month</p>
+          <div class="cbox"><canvas id="rev-{{ s.id }}"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    {# Drivers tab #}
+    <div id="tab-{{ s.id }}-drivers" class="dpane">
+      {% if s.drivers %}
+      <div>
+        {% for d in s.drivers %}
+        <div>
+          <div>
+            <div>
+              <strong>{{ d.name }}</strong>
+              <p class="muted">{{ d.licenseType }} &middot; {{ d.vehicleType }}</p>
+            </div>
+            <span>{{ d.status }}</span>
+          </div>
+          <div>
+            <div><span class="muted">Rating</span><br><strong>{{ d.rating }}*</strong></div>
+            <div><span class="muted">Deliveries</span><br><strong>{{ d.totalDeliveries }}</strong></div>
+            <div><span class="muted">On-time</span><br><strong>{{ d.onTimeRate }}%</strong></div>
+            <div><span class="muted">License exp.</span><br>
+              <strong>{{ d.licenseExpiry }}</strong>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="muted">No drivers registered under this supplier.</p>{% endif %}
+    </div>
+
+    {# Documents tab #}
+    <div id="tab-{{ s.id }}-docs" class="dpane">
+      {% set sdocs = [] %}
+      {% for d in [] %}{% endfor %}{# placeholder - real docs filtered below #}
+      <p>Compliance documents</p>
+      {% if s.expiringDocs %}
+      <div>
+        {% for d in s.expiringDocs %}
+        <div class="alert b">
+          Doc <strong>{{ d.name }}</strong> expires in <strong>{{ d.daysLeft }} days</strong> ({{ d.expiry }})
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div>
+        OK No documents expiring within 60 days.
+      </div>
+      {% endif %}
+      <a href="{{ url_for('admin.users') }}" class="qa">View all documents →</a>
+    </div>
+
+    {# Notes/audit log tab #}
+    <div id="tab-{{ s.id }}-notes" class="dpane">
+      <div class="ins-grid-2">
+        <div>
+          <p>Audit trail ({{ s.notes|length }} notes)</p>
+          {% for n in s.notes|reverse %}
+          <div class="note-card">
+            <p>{{ n.text }}</p>
+            <p class="nc-meta">{{ n.author }} &middot; {{ n.date }}</p>
+          </div>
+          {% else %}
+          <p class="muted">No notes recorded yet.</p>
+          {% endfor %}
+        </div>
+        <div>
+          <p>Add note</p>
+          <form method="POST" action="{{ url_for('admin.save_supplier_note', sid=s.id) }}">
+            <textarea name="note_text" rows="4" required placeholder="Internal note - visible to admins only. Include context, decisions, or follow-up actions."
+             ></textarea>
+            <button type="submit" class="primary-button">Save note →</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+  </div>{# end drill #}
+  {% endfor %}
+  </div>{# end league-body #}
+</section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// -- Data from Jinja -------------------------------------------------------
+const supData = [
+  {% for s in insights %}
+  {
+    id: "{{ s.id }}",
+    name: "{{ s.name }}",
+    shortName: "{{ s.name.split()[0] }}",
+    score: {{ s.score }},
+    revenue: {{ s.totalRevenue }},
+    onTime: {{ s.onTimePct }},
+    acceptance: {{ s.acceptanceRate }},
+    trajectory: {{ s.trajectory | tojson }},
+    monthly: {{ s.monthly | tojson }},
+  },
+  {% endfor %}
+];
+const minScore = {{ min_score }};
+const palette = ['#2f6c57','#e8a000','#1565a0','var(--red)','#6a1b9a'];
+const months = supData[0]?.monthly.map(m => m.month) || [];
+
+// -- Score bar chart --------------------------------------------------------
+new Chart(document.getElementById('scoreChart'), {
+  type:'bar',
+  data:{
+    labels: supData.map(s => s.shortName),
+    datasets:[{
+      data: supData.map(s => s.score),
+      backgroundColor: supData.map(s => s.score>=4.5?'rgba(47,108,87,.8)':s.score>=minScore?'rgba(232,160,0,.8)':'rgba(192,57,43,.8)'),
+      borderRadius:6, borderSkipped:false
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`Score: ${c.raw}`}}},
+    scales:{
+      y:{min:0,max:5,grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:10}}},
+      x:{grid:{display:false},ticks:{font:{size:10}}}
+    },
+    animation:{duration:700,easing:'easeOutQuart'}
+  }
+});
+
+// -- Revenue donut ----------------------------------------------------------
+new Chart(document.getElementById('revenueChart'), {
+  type:'doughnut',
+  data:{
+    labels: supData.map(s=>s.name),
+    datasets:[{data:supData.map(s=>s.revenue),backgroundColor:palette,borderWidth:2,borderColor:'var(--surface)',hoverOffset:8}]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, cutout:'60%',
+    plugins:{
+      legend:{position:'bottom',labels:{font:{size:9},boxWidth:9,padding:6}},
+      tooltip:{callbacks:{label:c=>` R ${c.raw.toLocaleString()}`}}
+    },
+    animation:{duration:800,easing:'easeOutBack'}
+  }
+});
+
+// -- Acceptance vs On-time scatter / grouped bar ----------------------------
+new Chart(document.getElementById('acceptChart'), {
+  type:'bar',
+  data:{
+    labels: supData.map(s=>s.shortName),
+    datasets:[
+      {label:'Acceptance %', data:supData.map(s=>s.acceptance), backgroundColor:'rgba(47,108,87,.75)', borderRadius:4, borderSkipped:false},
+      {label:'On-time %',    data:supData.map(s=>s.onTime),     backgroundColor:'rgba(21,101,160,.6)',  borderRadius:4, borderSkipped:false},
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom',labels:{font:{size:9},boxWidth:9,padding:5}}, tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw}%`}}},
+    scales:{
+      y:{min:0,max:100,grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:9},callback:v=>v+'%'}},
+      x:{grid:{display:false},ticks:{font:{size:9}}}
+    },
+    animation:{duration:700}
+  }
+});
+
+// -- Monthly trends line chart ----------------------------------------------
+let activeSups = new Set(supData.map(s=>s.id));
+let monthlyChart = new Chart(document.getElementById('monthlyChart'), {
+  type:'line',
+  data:{
+    labels: months,
+    datasets: supData.map((s,i)=>({
+      label: s.name,
+      data: s.monthly.map(m=>m.revenue),
+      borderColor: palette[i],
+      backgroundColor: palette[i]+'22',
+      tension:.35, fill:false,
+      borderWidth:2, pointRadius:4, pointHoverRadius:6
+    }))
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom',labels:{font:{size:9},boxWidth:9,padding:6}},
+      tooltip:{callbacks:{label:c=>` ${c.dataset.label}: R ${c.raw.toLocaleString()}`}}},
+    scales:{
+      y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:9},callback:v=>'R'+Math.round(v/1000)+'k'}},
+      x:{grid:{display:false},ticks:{font:{size:10}}}
+    },
+    animation:{duration:700}
+  }
+});
+
+function toggleMonthly(id, btn) {
+  if(activeSups.has(id)) activeSups.delete(id); else activeSups.add(id);
+  btn.classList.toggle('active');
+  monthlyChart.data.datasets.forEach((ds,i)=>{
+    ds.hidden = !activeSups.has(supData[i].id);
+  });
+  monthlyChart.update();
+}
+
+// -- Score trajectory -------------------------------------------------------
+const weekLabels = ['W1','W2','W3','W4','W5','W6'];
+new Chart(document.getElementById('trajectoryChart'), {
+  type:'line',
+  data:{
+    labels: weekLabels,
+    datasets: supData.map((s,i)=>({
+      label: s.name,
+      data: s.trajectory,
+      borderColor: palette[i],
+      tension:.3, fill:false,
+      borderWidth:2.5, pointRadius:3,
+      borderDash: s.trajectory[s.trajectory.length-1] < s.trajectory[0] ? [4,2] : []
+    }))
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw}`}}},
+    scales:{
+      y:{min:1,max:5,grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:9}},
+        title:{display:true,text:'Score',font:{size:9}}},
+      x:{grid:{display:false},ticks:{font:{size:10}}}
+    },
+    annotation:{annotations:{thresh:{type:'line',yMin:minScore,yMax:minScore,borderColor:'var(--red)',borderWidth:1,borderDash:[5,3]}}},
+    animation:{duration:900,easing:'easeInOutQuart'}
+  }
+});
+
+// -- Mini charts per supplier (rendered lazily on drill open) ---------------
+const miniRendered = {};
+function renderMiniCharts(sid) {
+  if(miniRendered[sid]) return;
+  miniRendered[sid] = true;
+  const s = supData.find(x=>x.id===sid);
+  if(!s) return;
+  const mc = document.getElementById('mini-'+sid);
+  const rc = document.getElementById('rev-'+sid);
+  if(mc) new Chart(mc,{type:'bar',data:{labels:s.monthly.map(m=>m.month),datasets:[{data:s.monthly.map(m=>m.bookings),backgroundColor:'rgba(47,108,87,.6)',borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{display:false},ticks:{font:{size:8}}},x:{grid:{display:false},ticks:{font:{size:8}}}},animation:{duration:500}}});
+  if(rc) new Chart(rc,{type:'line',data:{labels:s.monthly.map(m=>m.month),datasets:[{data:s.monthly.map(m=>m.revenue),borderColor:'#1565a0',backgroundColor:'rgba(21,101,160,.1)',tension:.35,fill:true,borderWidth:2,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:8},callback:v=>'R'+Math.round(v/1000)+'k'}},x:{grid:{display:false},ticks:{font:{size:8}}}},animation:{duration:500}}});
+}
+
+// -- Drill-down toggle ------------------------------------------------------
+function toggleDrill(id, e) {
+  if(e) e.stopPropagation();
+  const el = document.getElementById(id);
+  if(!el) return;
+  const opening = el.style.display==='none'||!el.style.display;
+  el.style.display = opening ? 'block' : 'none';
+  if(opening) {
+    renderMiniCharts(id.replace('drill-',''));
+    setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'nearest'}),50);
+  }
+}
+
+// -- Drill tab switch -------------------------------------------------------
+function switchTab(sid, tab, btn) {
+  document.querySelectorAll(`#drill-${sid} .dpane`).forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll(`#drill-${sid} .dtab`).forEach(b=>b.classList.remove('active'));
+  document.getElementById(`tab-${sid}-${tab}`)?.classList.add('active');
+  btn.classList.add('active');
+  if(tab==='financial'||tab==='overview') renderMiniCharts(sid);
+}
+
+// -- Alert toggle -----------------------------------------------------------
+function toggleAlerts() {
+  const b = document.getElementById('alert-body');
+  const t = document.getElementById('alert-toggle');
+  const hiding = b.style.display!=='none';
+  b.style.display = hiding ? 'none' : '';
+  t.textContent = hiding ? 'Show' : 'Hide';
+}
+
+// -- League search ----------------------------------------------------------
+function filterLeague(val) {
+  document.querySelectorAll('.sup-row').forEach(r=>{
+    r.style.display = r.dataset.name.includes(val.toLowerCase()) ? '' : 'none';
+  });
+}
+
+// -- League sort ------------------------------------------------------------
+function sortLeague(key) {
+  const body = document.getElementById('league-body');
+  const rows = [...body.querySelectorAll('.lt-row')];
+  rows.sort((a,b)=>parseFloat(b.dataset[key])-parseFloat(a.dataset[key]));
+  rows.forEach(r=>{
+    const drill = document.getElementById('drill-'+r.querySelector('[id^="drill-"]')?.id?.split('-')?.slice(1)?.join('-'));
+    body.appendChild(r);
+    if(drill) body.appendChild(drill);
+  });
+}
+
+// -- Bulk actions -----------------------------------------------------------
+function toggleBulkAll(cb) {
+  document.querySelectorAll('.bulk-cb').forEach(c=>c.checked=cb.checked);
+}
+function bulkAction(action) {
+  const selected = [...document.querySelectorAll('.bulk-cb:checked')].map(c=>c.dataset.id);
+  if(!selected.length){alert('Select at least one supplier.');return;}
+  if(!confirm(`${action==='flag'?'Flag':'Clear flag on'} ${selected.length} supplier(s)?`)) return;
+  selected.forEach(id=>{
+    const form = document.createElement('form');
+    form.method='POST';
+    form.action=`/admin/supplier-insights/${id}/${action==='flag'?'flag':'clear-flag'}`;
+    document.body.appendChild(form);
+    form.submit();
+  });
+}
+</script>
+{% endblock %}

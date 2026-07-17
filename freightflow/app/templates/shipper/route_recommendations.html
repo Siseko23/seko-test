@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Intelligence</p>
+      <h1>Map Smart Route Recommendations</h1>
+      <p class="topbar-copy">FreightFlow compares suppliers on price, speed, and reliability for your most frequent routes - so you always pick the right option.</p>
+    </div>
+    <div class="button-row">
+      <a href="{{ url_for('shipper.new_booking') }}" class="primary-button">+ New shipment</a>
+    </div>
+  </div>
+
+  {% for rec in recommendations %}
+  <div class="route-card">
+    <div>
+      <div>
+        <p class="eyebrow">Route</p>
+        <h2>{{ rec.route }}</h2>
+        <p class="small-note">{{ rec.distance }} km - Based on supplier data and FreightFlow booking history</p>
+      </div>
+      <a href="{{ url_for('shipper.new_booking') }}" class="primary-button">Book this route →</a>
+    </div>
+    <div class="rec-grid">
+      <div class="rec-option best-price">
+        <span class="rec-icon">Money</span>
+        <div class="rec-label">Cheapest option</div>
+        <div class="rec-value">{{ zar(rec.cheapestCost) }}</div>
+        <div class="rec-supplier">{{ rec.cheapestSupplier }}</div>
+      </div>
+      <div class="rec-option fastest">
+        <span class="rec-icon">Fast</span>
+        <div class="rec-label">Fastest transit</div>
+        <div class="rec-value">{{ rec.fastestTime }}</div>
+        <div class="rec-supplier">{{ rec.fastestSupplier }}</div>
+      </div>
+      <div class="rec-option reliable">
+        <span class="rec-icon">*</span>
+        <div class="rec-label">Most reliable</div>
+        <div class="rec-value">{{ rec.reliablePct }}%</div>
+        <div class="rec-supplier">{{ rec.reliableSupplier }} - on-time rate</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Tip -->
+  <div class="stat-card">
+    <p class="eyebrow">Tip Pro tip</p>
+    <p>For long-haul routes like Durban → Johannesburg, reliability matters more than price - a single delayed delivery to a DC can cost more in penalties than the saving from a cheaper supplier.</p>
+  </div>
+</div>
+{% endblock %}

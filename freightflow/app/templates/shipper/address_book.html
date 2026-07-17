@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Address book</p>
+      <h1>Saved locations</h1>
+      <p class="topbar-copy">Save frequently used collection and delivery addresses. They'll autocomplete when you book a shipment.</p>
+    </div>
+  </div>
+
+  <div class="grid two-up">
+
+    <!-- Saved addresses -->
+    <div class="stack">
+      <div>
+        <strong>{{ addresses|length }} saved location{{ 's' if addresses|length != 1 }}</strong>
+        <input type="search" placeholder="Filter locations..." id="addr-search" oninput="filterAddrs(this.value)"
+              >
+      </div>
+      <div class="stack" id="addr-list">
+        {% for addr in addresses %}
+        <div class="addr-card" data-label="{{ addr.label|lower }} {{ addr.address|lower }}">
+          <div class="addr-icon">Location</div>
+          <div>
+            <div>
+              <strong>{{ addr.label }}</strong>
+              <span class="addr-count">{{ addr.type }}</span>
+            </div>
+            <p>{{ addr.address }}{% if addr.city %}, {{ addr.city }}{% endif %}</p>
+            <p class="muted">{{ addr.contact_name or 'No contact' }}{% if addr.contact_phone %} - {{ addr.contact_phone }}{% endif %}</p>
+          </div>
+          <div>
+            <button onclick="copyAddr('{{ addr.address }}')" class="ghost-button">List Copy</button>
+            <form action="{{ url_for('shipper.delete_address', addr_id=addr.id) }}" method="POST" onsubmit="return confirm('Remove this saved address?')">
+              <button type="submit" class="ghost-button">Delete</button>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <div class="empty-card">
+          <p>Location</p>
+          <p class="muted">No saved addresses yet. Add your first below.</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Add new address form -->
+    <div class="add-form">
+      <h3>Add new location</h3>
+      <form action="{{ url_for('shipper.add_address') }}" method="POST">
+        <div class="form-grid">
+          <label class="form-span">
+            Location label (e.g. "JHB Warehouse")
+            <input type="text" name="label" placeholder="My Warehouse, JHB" required>
+          </label>
+          <label class="form-span">
+            Full address
+            <input type="text" name="address" placeholder="12 Commerce St, Johannesburg" required>
+          </label>
+          <label>
+            City
+            <input type="text" name="city" placeholder="Johannesburg">
+          </label>
+          <label>
+            Type
+            <select name="type">
+              <option value="Delivery">Delivery</option>
+              <option value="Collection">Collection</option>
+            </select>
+          </label>
+          <label>
+            Contact person
+            <input type="text" name="contact_name" placeholder="John Smith">
+          </label>
+          <label>
+            Phone
+            <input type="tel" name="contact_phone" placeholder="+27 82 555 0100">
+          </label>
+        </div>
+        <button type="submit" class="primary-button wide-button">+ Save location</button>
+      </form>
+    </div>
+
+  </div>
+
+  <!-- Tips -->
+  <section class="panel">
+    <div>
+      <span>Tip</span>
+      <div>
+        <strong>Pro tip</strong>
+        <p class="muted">When booking a new shipment, start typing in the address field and your saved locations will appear as suggestions. Your most-used addresses appear first. Addresses are saved per account and never shared.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterAddrs(val){
+  document.querySelectorAll('.addr-card').forEach(c=>{
+    c.style.display = c.dataset.label.includes(val.toLowerCase()) ? '' : 'none';
+  });
+}
+function copyAddr(addr){
+  navigator.clipboard.writeText(addr).then(()=>{
+    alert('Address copied to clipboard!');
+  });
+}
+</script>
+{% endblock %}

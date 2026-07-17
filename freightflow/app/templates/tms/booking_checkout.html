@@ -1,0 +1,35 @@
+{% extends 'tms/base.html' %}
+{% block title %}Secure Booking — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div><p class="eyebrow">Payment Gate</p><h1>Secure {{ booking.ref }}</h1><p class="lede">Your transport estimate is ready. Choose EFT or an approved 30-day account, then confirm the booking for immediate Operations review.</p></div>
+  <span class="status-badge warning">{{ booking.status }}</span>
+</section>
+<div class="asym-grid checkout-grid">
+  <section class="panel command-panel-wide">
+    <div class="panel-head"><div><p class="eyebrow">Transport Quote</p><h2>{{ booking.route }}</h2></div></div>
+    <div class="review-grid">
+      <article><span>Cargo</span><strong>{{ booking.commodity }}</strong></article>
+      <article><span>Quantity</span><strong>{{ booking.pieces }}</strong></article>
+      <article><span>Chargeable Weight</span><strong>{{ booking.intelligence.chargeable_weight_kg if booking.intelligence else booking.total_weight_kg }} kg</strong></article>
+      <article><span>Equipment</span><strong>{{ booking.vehicle_type_req }}</strong></article>
+      <article><span>Distance</span><strong>{{ booking.distance_km|round(1) }} km</strong></article>
+      <article><span>Total incl. VAT</span><strong>{{ zar(invoice.total_amount) }}</strong></article>
+    </div>
+    <div class="payment-notice"><iconify-icon icon="solar:shield-check-linear"></iconify-icon><div><h3>Fleet is not reserved before payment</h3><p>Once payment is secured, Operations will accept the job and assign a driver, horse and compatible trailer.</p></div></div>
+  </section>
+  <aside class="panel payment-command-card">
+    <p class="eyebrow">Choose Payment</p><h2>Place booking</h2>
+    <form method="post" enctype="multipart/form-data" class="stacked-form" id="checkoutForm">
+      <label class="payment-option"><input type="radio" name="payment_method" value="EFT" checked><span><b>EFT</b><small>Confirm EFT using the booking reference. No document upload is required for this demo.</small></span></label>
+      <div class="payment-fields" data-method="EFT">
+        <div class="field"><label>Bank reference</label><input name="bank_reference" value="{{ booking.ref }}" placeholder="Use {{ booking.ref }} as reference"></div>
+        <div class="payment-notice compact"><iconify-icon icon="solar:check-circle-linear"></iconify-icon><div><h3>Demo payment confirmation</h3><p>Confirming EFT marks this booking as paid and sends it directly to Operations.</p></div></div>
+      </div>
+      <label class="payment-option"><input type="radio" name="payment_method" value="30 Day"><span><b>30-Day Account</b><small>{% if approved_credit %}Available credit: {{ zar(available_credit) }}{% else %}Credit approval required before use.{% endif %}</small></span></label>
+      <button class="primary-button" type="submit">Pay & Send to Operations <iconify-icon icon="solar:arrow-right-linear"></iconify-icon></button>
+    </form>
+    {% if not approved_credit %}<a class="ghost-button full-button" href="{{ url_for('tms.credit_application') }}">Apply for 30-Day Credit</a>{% endif %}
+  </aside>
+</div>
+{% endblock %}

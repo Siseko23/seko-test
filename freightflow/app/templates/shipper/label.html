@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="print-actions no-print">
+  <a href="{{ url_for('shipper.booking_detail', ref=booking.ref) }}" class="ghost-button">← Booking details</a>
+  <button onclick="window.print()" class="primary-button">Print Print cargo label</button>
+</div>
+<section class="label-sheet">
+  <div class="label-top">
+    <div><div class="label-brand">FreightFlow Nexus</div><div>Cargo label / pallet sticker</div></div>
+    <div class="label-ref"><div>Booking Ref</div><strong>{{ booking.ref }}</strong></div>
+  </div>
+  <div class="label-body">
+    {% if booking.is_fragile %}<div class="fragile">Warning FRAGILE / HANDLE WITH CARE / DO NOT STACK</div>{% endif %}
+    <div class="label-grid">
+      <div class="label-box">
+        <div class="label-key">Pickup / collection</div>
+        <div class="label-val">{{ booking.collection_address or '-' }}</div>
+        <p class="label-muted">{{ booking.collection_city or '' }}</p>
+        <p class="label-muted"><strong>Pickup date/time:</strong> {{ booking.collection_date.strftime('%d %b %Y') if booking.collection_date else 'To be confirmed' }}</p>
+        <p class="label-muted"><strong>Pickup contact:</strong> {{ booking.collection_contact or '-' }} - {{ booking.collection_phone or '' }}</p>
+      </div>
+      <div class="label-box">
+        <div class="label-key">Drop-off / delivery</div>
+        <div class="label-val">{{ booking.delivery_address or '-' }}</div>
+        <p class="label-muted">{{ booking.delivery_city or '' }}</p>
+        <p class="label-muted"><strong>Delivery date/time:</strong> {{ booking.delivery_date.strftime('%d %b %Y') if booking.delivery_date else 'To be confirmed' }}</p>
+        <p class="label-muted"><strong>Delivery contact:</strong> {{ booking.delivery_contact or '-' }} - {{ booking.delivery_phone or '' }}</p>
+      </div>
+    </div>
+
+    <div class="cargo-row">
+      <div class="cargo-cell"><strong>{{ booking.pieces or 0 }}</strong><span>pallets/parcels</span></div>
+      <div class="cargo-cell"><strong>{{ booking.weight_per_item_kg or 0 }} kg</strong><span>weight / item</span></div>
+      <div class="cargo-cell"><strong>{{ booking.total_weight_kg or 0 }} kg</strong><span>total weight</span></div>
+      <div class="cargo-cell"><strong>{{ booking.vehicle_type_req or '-' }}</strong><span>vehicle</span></div>
+    </div>
+
+    <div class="label-grid">
+      <div class="label-box">
+        <div class="label-key">Shipment information</div>
+        <p class="label-muted"><strong>Commodity:</strong> {{ booking.commodity or '-' }}</p>
+        <p class="label-muted"><strong>Selected supplier:</strong> {{ booking.supplier.company_name if booking.supplier else 'Awaiting supplier selection' }}</p>
+        <p class="label-muted"><strong>Special instructions:</strong> {{ booking.notes or ('Fragile cargo' if booking.is_fragile else 'None') }}</p>
+      </div>
+      <div class="qr-pair">
+        <div class="qr-block">
+          <div class="qr-code">{{ qr_svg(collect_url, 150) | safe }}</div>
+          <p class="label-key">Scan on collection</p>
+        </div>
+        <div class="qr-block">
+          <div class="qr-code">{{ qr_svg(deliver_url, 150) | safe }}</div>
+          <p class="label-key">Scan on delivery</p>
+        </div>
+        <div><div class="label-key">QR-linked workflow</div><p class="label-muted">Print this label per pallet/parcel. Each QR opens directly in the driver's phone camera — no app needed.</p></div>
+      </div>
+    </div>
+
+    <div class="sign-grid">
+      <div class="sign-box">Sender / warehouse signature, name, date, time</div>
+      <div class="sign-box">Receiver signature, name, date, time</div>
+    </div>
+  </div>
+</section>
+{% endblock %}

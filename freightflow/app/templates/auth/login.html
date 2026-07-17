@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in - FreightFlow Nexus</title>
+
+
+
+  
+  
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=5"></head>
+<body><div class="auth-layout"><div class="auth-panel">
+<div class="auth-card">
+  <div class="brand">
+    <div class="brand-logo">FreightFlow <span>Nexus</span></div>
+  </div>
+  <h1>Welcome back</h1>
+  <p class="sub">Log in to your account to continue</p>
+
+  <form method="POST" action="{{ url_for('auth.login') }}">
+    <input type="hidden" name="csrf_token" value="{{ '' }}">
+    <div class="form-group">
+      <label>Email address</label>
+      <input type="email" name="email" placeholder="you@company.co.za" required autofocus>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" name="password" placeholder="Your password" required>
+    </div>
+    <div class="remember-row">
+      <label><input type="checkbox" name="remember"> Remember me</label>
+    </div>
+    <button type="submit" class="btn btn-primary">Log in →</button>
+  </form>
+
+  <div class="divider">or</div>
+  <a href="{{ url_for('auth.register') }}" class="btn">Create a new account</a>
+  <p>
+    Having trouble? <a href="mailto:support@movement.com" class="link">Contact support</a>
+  </p>
+
+  <div class="demo-accounts">
+    <strong> Demo credentials</strong>
+    <div class="demo-row"><span>Admin</span><span>admin@movement.com / admin1234</span></div>
+    <div class="demo-row"><span>Customer</span><span>shipper1@movement.com / shipper123</span></div>
+    <div class="demo-row"><span>Operations</span><span>supplier1@movement.com / supplier123</span></div>
+    <div class="demo-row"><span>Driver</span><span>driver1@movement.com / driver123</span></div>
+  </div>
+</div>
+</div><aside class="auth-visual"><img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1800&q=80" alt="Freight truck"><div class="auth-visual-copy"><span class="eyebrow">National Freight Command</span><h2>Control every kilometre.</h2></div></aside></div></body>
+</html>

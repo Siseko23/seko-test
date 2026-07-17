@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Finance - Invoice verification</p>
+      <h1>Invoice verification &amp; payments</h1>
+      <p class="topbar-copy">Suppliers are paid their quoted rate - not the shipper price. Verify each invoice before releasing payment. Platform fee is retained automatically.</p>
+    </div>
+    {% if pending_verification %}
+    <span>
+      Pending {{ pending_verification|length }} invoice{{ 's' if pending_verification|length > 1 }} awaiting verification
+    </span>
+    {% endif %}
+  </div>
+
+  <!-- Summary cards -->
+  <div>
+    {% set paid_pos = pos|selectattr('paymentStatus','eq','Paid')|list %}
+    {% set verified_pos = pos|selectattr('invoiceVerified','eq',true)|list %}
+    {% set pending_pos = pos|selectattr('paymentStatus','eq','Awaiting invoice')|list %}
+    <div class="panel">
+      <p>{{ pos|length }}</p>
+      <p class="muted">Total POs</p>
+    </div>
+    <div class="panel">
+      <p>{{ pending_pos|length }}</p>
+      <p class="muted">Awaiting invoice</p>
+    </div>
+    <div class="panel">
+      <p>{{ pending_verification|length }}</p>
+      <p class="muted">Awaiting verification</p>
+    </div>
+    <div class="panel">
+      <p>{{ zar(paid_pos|sum(attribute='netPayable')) }}</p>
+      <p class="muted">Total paid out</p>
+    </div>
+    <div class="panel">
+      <p>{{ zar(pos|sum(attribute='platformFee')) }}</p>
+      <p class="muted">Platform fees retained</p>
+    </div>
+  </div>
+
+  <!-- Filter tabs -->
+  <div class="toggle-row">
+    <button class="nav-chip active" onclick="filterPO('all',this)">All ({{ pos|length }})</button>
+    <button class="nav-chip" onclick="filterPO('Awaiting invoice',this)">Awaiting invoice</button>
+    <button class="nav-chip" onclick="filterPO('Invoice Received',this)">Invoice received</button>
+    <button class="nav-chip" onclick="filterPO('Invoice Verified',this)">Verified</button>
+    <button class="nav-chip" onclick="filterPO('Paid',this)">Paid</button>
+    <button class="nav-chip" onclick="filterPO('Invoice Rejected',this)">Rejected</button>
+  </div>
+
+  <section class="panel">
+    <div>
+      <span>PO / Supplier</span><span>Booking</span><span>Supplier rate</span><span>Platform fee</span><span>Shipper paid</span><span>Status</span><span>Actions</span>
+    </div>
+
+    {% for po in pos %}
+    <div class="po-admin-row" data-status="{{ po.paymentStatus }}"
+     >
+
+      <div>
+        <strong>{{ po.id }}</strong>
+        <p class="muted">{{ po.supplierName }}</p>
+        <p class="muted">Issued {{ po.issuedAt }}</p>
+      </div>
+
+      <div>
+        <strong>{{ po.ref }}</strong>
+        <p class="muted">{{ po.route }}</p>
+        <p>{{ po.commodity }}</p>
+      </div>
+
+      <!-- Supplier rate - what they get paid -->
+      <div>
+        <strong>{{ zar(po.supplierRate) }}</strong>
+        <p class="muted">supplier earns</p>
+      </div>
+
+      <!-- Platform fee retained -->
+      <div>
+        <strong>{{ zar(po.platformFee) }}</strong>
+        <p class="muted">platform fee</p>
+      </div>
+
+      <!-- What shipper paid -->
+      <div>
+        <strong>{{ zar(po.agreedRate) }}</strong>
+        <p class="muted">shipper charged</p>
+      </div>
+
+      <!-- Status -->
+      <div>
+        <span>
+          {{ po.paymentStatus or po.status }}
+        </span>
+        {% if po.invoiceFilename %}
+        <p>Doc <a href="{{ url_for('admin.download_po_invoice', po_id=po.id) }}">{{ po.invoiceFilename }}</a></p>
+        {% endif %}
+        {% if po.invoiceVerifiedBy %}
+        <p class="muted">Verified by {{ po.invoiceVerifiedBy }}<br>{{ po.invoiceVerifiedAt }}</p>
+        {% endif %}
+        {% if po.paidAt %}
+        <p class="muted">Paid {{ po.paidAt }}</p>
+        {% endif %}
+        {% if po.get('rejectionReason') %}
+        <p>Warning {{ po.rejectionReason }}</p>
+        {% endif %}
+      </div>
+
+      <!-- Actions -->
+      <div>
+        {% if po.invoiceFilename %}
+        <a class="ghost-button" href="{{ url_for('admin.download_supplier_invoice', po_id=po.id) }}" target="_blank">View supplier invoice</a>
+        {% endif %}
+        <a class="ghost-button" href="{{ url_for('admin.download_evidence_pack_pdf', po_id=po.id) }}">Review complete PDF</a>
+        <a class="ghost-button" href="{{ url_for('admin.download_evidence_pack', po_id=po.id) }}">Download evidence ZIP</a>
+        {% if po.status == 'Invoice Received' and not po.invoiceVerified %}
+        {# Verify invoice #}
+        <form method="POST" action="{{ url_for('admin.approve_po', po_id=po.id) }}">
+          <button type="submit" class="primary-button">
+            Review complete - approve payment
+          </button>
+        </form>
+        {# Reject invoice #}
+        <button onclick="showReject('{{ po.id }}')"
+         >
+          X Reject
+        </button>
+        <div id="reject-form-{{ po.id }}">
+          <form method="POST" action="{{ url_for('admin.reject_po', po_id=po.id) }}">
+            <textarea name="reason" rows="2" placeholder="Reason for rejection..."
+             ></textarea>
+            <button type="submit">Confirm rejection</button>
+          </form>
+        </div>
+
+        {% elif po.status == 'Invoice Verified' or po.paymentStatus == 'Approved for payment' %}
+        {# Release payment #}
+        <form method="POST" action="{{ url_for('admin.release_payout', po_id=po.id) }}">
+          <button type="submit" class="primary-button">
+            Record payment {{ zar(po.netPayable) }}
+          </button>
+        </form>
+        <p class="muted">Pays supplier rate only</p>
+
+        {% elif po.paymentStatus == 'Paid' %}
+        <span>OK Paid</span>
+        <p class="muted">{{ zar(po.netPayable) }} released</p>
+
+        {% elif po.paymentStatus == 'Awaiting invoice' %}
+        <span>Waiting for supplier to upload invoice</span>
+
+        {% else %}
+        <span class="muted">-</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- Payment rule callout -->
+  <section class="panel">
+    <div class="panel-head"><h2>Payment rule</h2></div>
+    <p>
+      Suppliers are <strong>always paid their quoted rate</strong> - the <code>supplierRate</code> field on each PO -
+      not the shipper-facing price. The platform fee is the difference between <code>agreedRate</code> (what the shipper paid)
+      and <code>supplierRate</code> (what the transport quotationd). This means FreightFlow retains its fee regardless of
+      the shipper price negotiated. A payment can only be released after an invoice is uploaded <em>and</em> verified
+      by the Finance team.
+    </p>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterPO(val, btn) {
+  document.querySelectorAll('.nav-chip').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.po-admin-row').forEach(r=>{
+    r.style.display = (val==='all'||r.dataset.status===val||
+      (val==='Invoice Received'&&r.querySelector('span')?.textContent?.includes('Invoice received'))
+    )?'':'none';
+  });
+}
+function showReject(id) {
+  const f = document.getElementById('reject-form-'+id);
+  if(f) f.style.display = f.style.display==='none'?'block':'none';
+}
+</script>
+{% endblock %}

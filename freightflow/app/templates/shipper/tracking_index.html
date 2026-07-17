@@ -1,0 +1,58 @@
+{% extends 'tms/base.html' %}
+{% block title %}Shipment Tracking — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div>
+    <p class="eyebrow">Customer Tracking</p>
+    <h1>Track your shipments</h1>
+    <p class="lede">Follow collection, transit and delivery milestones without exposing internal fleet operations.</p>
+  </div>
+  <a class="primary-button" href="{{ url_for('tms.book_transport') }}">Book Transport <iconify-icon icon="solar:arrow-right-linear"></iconify-icon></a>
+</section>
+
+<nav class="tracking-filter-bar" aria-label="Tracking filters">
+  <a class="{% if status_filter == 'active' %}active{% endif %}" href="{{ url_for('shipper.tracking_index', status='active') }}">Active</a>
+  <a class="{% if status_filter == 'delivered' %}active{% endif %}" href="{{ url_for('shipper.tracking_index', status='delivered') }}">Delivered</a>
+  <a class="{% if status_filter == 'attention' %}active{% endif %}" href="{{ url_for('shipper.tracking_index', status='attention') }}">Needs attention</a>
+  <a class="{% if status_filter == 'all' %}active{% endif %}" href="{{ url_for('shipper.tracking_index', status='all') }}">All shipments</a>
+</nav>
+
+<section class="tracking-card-grid">
+  {% for item in items %}
+  {% set b = item.booking %}
+  <article class="tracking-shipment-card {% if item.delay %}tracking-alert{% endif %}">
+    <header>
+      <div>
+        <span class="ref-code">{{ b.ref }}</span>
+        <h2>{{ b.collection_city or 'Pickup' }} <span>→</span> {{ b.delivery_city or 'Delivery' }}</h2>
+      </div>
+      <span class="status-badge {% if b.status in ('Delivered','Closed') %}success{% elif item.delay %}critical{% else %}info{% endif %}">{{ item.stage }}</span>
+    </header>
+    <div class="tracking-route-summary">
+      <div><span>Collection</span><strong>{{ b.collection_address or b.collection_city or 'To be confirmed' }}</strong></div>
+      <div><span>Delivery</span><strong>{{ b.delivery_address or b.delivery_city or 'To be confirmed' }}</strong></div>
+    </div>
+    <div class="tracking-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ item.progress }}">
+      <span style="width: {{ item.progress }}%"></span>
+    </div>
+    <dl class="tracking-facts">
+      <div><dt>Current stage</dt><dd>{{ item.stage }}</dd></div>
+      <div><dt>Estimated arrival</dt><dd>{{ item.eta }}</dd></div>
+      <div><dt>Last update</dt><dd>{{ item.last_seen.strftime('%d %b %H:%M') if item.last_seen else 'Awaiting driver update' }}</dd></div>
+    </dl>
+    {% if item.delay %}<div class="tracking-delay"><iconify-icon icon="solar:danger-triangle-linear"></iconify-icon><span>{{ item.delay }}</span></div>{% endif %}
+    <footer>
+      <a class="primary-button" href="{{ url_for('shipper.tracking_detail', ref=b.ref) }}">Open Tracking</a>
+      <a class="ghost-button" href="{{ url_for('shipper.booking_detail', ref=b.ref) }}">Shipment Details</a>
+    </footer>
+  </article>
+  {% else %}
+  <div class="empty-state tracking-empty">
+    <iconify-icon icon="solar:map-point-wave-linear"></iconify-icon>
+    <h2>No shipments in this view</h2>
+    <p>Your active and completed shipments will appear here once a booking progresses.</p>
+    <a class="primary-button" href="{{ url_for('tms.book_transport') }}">Book Transport</a>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div><p class="eyebrow">Customer portal</p><h1>My bookings</h1><p class="topbar-copy">Live status updates and tracking for all your shipments.</p></div>
+    <a href="{{ url_for('shipper.new_booking') }}" class="primary-button">+ New shipment</a>
+  </div>
+
+  <div class="toggle-row">
+    <button class="nav-chip active" onclick="filterBookings('all',this)">All ({{ bookings|length }})</button>
+    <button class="nav-chip" onclick="filterBookings('In Transit',this)">In Transit</button>
+    <button class="nav-chip" onclick="filterBookings('Confirmed',this)">Confirmed</button>
+    <button class="nav-chip" onclick="filterBookings('Delivered',this)">Delivered</button>
+  </div>
+
+  <div class="table-like" id="bookings-list">
+    {% for b in bookings %}
+    <div class="table-row booking-item" data-status="{{ b.status }}">
+      <div>
+        <strong>{{ b.ref }}</strong>
+        <p class="muted">{{ b.route }}</p>
+        <p>{{ b.shipper }}</p>
+      </div>
+
+      <div>
+        <p>{{ b.supplier }}</p>
+        <p class="muted">{{ b.pieces }} {{ b.unitType }} - {{ b.commodity }}</p>
+      </div>
+
+      <!-- Inline tracking timeline -->
+      <div>
+        <div>
+          {% set steps = [('Confirmed','Confirmed'),('In Transit','Collected'),('Delivered','Delivered')] %}
+          {% for sval, slabel in steps %}
+            {% set is_done = (b.status == 'Delivered') or (b.status in ['Collected','In Transit','Approaching Destination'] and sval != 'Delivered') or (b.status in ['Confirmed','Pending Dispatch','Driver Assigned'] and sval == 'Confirmed') %}
+            <div>
+              <div>
+                {% if is_done %}<span>OK</span>{% endif %}
+              </div>
+              <span>{{ slabel }}</span>
+            </div>
+            {% if not loop.last %}
+            <div></div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% if b.collectedAt %}
+        <p>Collected: {{ b.collectedAt }}</p>
+        {% endif %}
+        {% if b.deliveredAt %}
+        <p>Delivered: {{ b.deliveredAt }}</p>
+        {% endif %}
+      </div>
+
+      <div>
+        {% if b.value and b.value > 0 %}<strong>{{ zar(b.value) }}</strong>{% elif b.status == 'Quotes Received' %}<strong>Choose quote</strong>{% else %}<strong class="muted">Pending price</strong>{% endif %}
+        <span class="pill {% if b.status=='Delivered' %}badge{% endif %}">{{ b.displayStatus or b.status }}</span>
+        <a href="{{ url_for('shipper.booking_detail', ref=b.ref) }}" class="ghost-button">View details →</a>
+        {% if b.status in ['Driver Assigned','Ready for Collection','Navigating to Collection','Collected','In Transit','Approaching Destination','Delivered','Closed'] %}<a href="{{ url_for('shipper.tracking_detail', ref=b.ref) }}" class="ghost-button">Track</a>{% endif %}
+        <a href="{{ url_for('shipper.reorder', ref=b.ref) }}" class="ghost-button">Reorder</a>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-card">
+      <p class="muted">No bookings yet. <a href="{{ url_for('shipper.new_booking') }}">Create your first shipment →</a></p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterBookings(status, btn) {
+  document.querySelectorAll('.nav-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.booking-item').forEach(row => {
+    row.style.display = (status === 'all' || row.dataset.status === status) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

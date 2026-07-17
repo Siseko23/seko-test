@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Compliance</p>
+      <h1>Supplier approvals</h1>
+      <p class="topbar-copy">Download and verify each document before approving a supplier. Approved suppliers are immediately active in the booking engine.</p>
+    </div>
+  </div>
+
+  {% for a in applications %}
+  {% if a.status == 'Approved' %}{% set css_class = 'approved' %}
+  {% elif a.status == 'Rejected' %}{% set css_class = 'rejected' %}
+  {% else %}{% set css_class = 'awaiting' %}{% endif %}
+
+  <div class="app-card {{ css_class }}" id="{{ a.id }}">
+    <div class="app-header">
+      <div>
+        <div>
+          <strong>{{ a.supplier }}</strong>
+          {% if a.status == 'Approved' %}
+            <span class="status-badge">OK Approved</span>
+          {% elif a.status == 'Rejected' %}
+            <span class="status-badge">X Rejected</span>
+          {% elif a.status == 'Follow-up required' %}
+            <span class="status-badge">Warning Follow-up required</span>
+          {% else %}
+            <span class="status-badge">Pending Awaiting review</span>
+          {% endif %}
+        </div>
+        <p>{{ a.region }}</p>
+        <p>
+          Submitted {{ a.submittedAt }} - {{ a.contactEmail }} - {{ a.contactPhone }}
+        </p>
+      </div>
+      {% if a.status not in ('Approved','Rejected') %}
+      {% set verified_count = a.docs | selectattr('status','equalto','Verified') | list | length %}
+      {% set total_count = a.docs | length %}
+      <div>
+        {% if verified_count == total_count and total_count > 0 %}
+          <p>OK All {{ total_count }} documents verified</p>
+          <p>Ready to approve</p>
+        {% else %}
+          <p><strong>{{ verified_count }} / {{ total_count }}</strong> documents verified</p>
+          <p>Verify all documents before approving</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Document list -->
+    <p>Documents submitted</p>
+    {% for app_doc in a.docs %}
+      {% if app_doc.status == 'Verified' %}
+        {% set line_cls = 'doc-line-verified' %}
+        {% set status_lbl = 'OK Verified' %}
+        {% set status_col = '#166534' %}
+      {% elif app_doc.status == 'Awaiting re-upload' %}
+        {% set line_cls = 'doc-line-reupload' %}
+        {% set status_lbl = 'Warning Re-upload requested' %}
+        {% set status_col = '#991b1b' %}
+      {% else %}
+        {% set line_cls = 'doc-line-pending' %}
+        {% set status_lbl = 'Pending Pending review' %}
+        {% set status_col = '#1e40af' %}
+      {% endif %}
+
+      <div class="doc-line {{ line_cls }}">
+        <div>
+          <strong>{{ app_doc.name }}</strong>
+          <span>{{ status_lbl }}</span>
+        </div>
+        <div class="doc-btns">
+          <a href="{{ url_for('admin.download_approval_doc', app_doc_id=app_doc.id) }}"
+             class="ghost-button">
+            Download View PDF
+          </a>
+          {% if app_doc.status != 'Verified' %}
+          <form method="POST" action="{{ url_for('admin.approve_supplier', sid=a.id) }}">
+            <input type="hidden" name="ref" value="{{ a.id }}"/>
+            <button type="submit" class="primary-button">
+              OK Verify
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.reupload_approval_doc', app_doc_id=app_doc.id) }}">
+            <input type="hidden" name="ref" value="{{ a.id }}"/>
+            <button type="submit" class="ghost-button">
+              X Request re-upload
+            </button>
+          </form>
+          {% else %}
+          <form method="POST" action="{{ url_for('admin.revoke_supplier', sid=a.id) }}">
+            <input type="hidden" name="ref" value="{{ a.id }}"/>
+            <button type="submit" class="ghost-button">
+              Revoke
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <p>No documents submitted for this application.</p>
+    {% endfor %}
+
+    <!-- Approval actions -->
+    {% if a.status not in ('Approved','Rejected') %}
+    <div class="app-actions">
+      <form method="POST" action="{{ url_for('admin.approve_supplier', app_id=a.id) }}">
+        <button type="submit" class="primary-button" data-shortcut="approve">
+          OK Approve supplier <kbd>A</kbd>
+        </button>
+      </form>
+      <form method="POST" action="{{ url_for('admin.reject_document', doc_id=app_doc.id) }}">
+        <button type="submit" class="ghost-button" data-shortcut="reject">
+          X Reject <kbd>R</kbd>
+        </button>
+      </form>
+    </div>
+    {% else %}
+    <div>
+      <p>
+        {% if a.status == 'Approved' %}This supplier is approved and active on the platform.
+        {% else %}This application has been rejected.{% endif %}
+      </p>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

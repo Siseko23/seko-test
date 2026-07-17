@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div>Cargo</div>
+  <h1>Confirm Delivery</h1>
+  <p class="muted">Booking <strong>{{ booking.ref }}</strong> - {{ booking.route }}</p>
+
+  <section class="panel">
+    <div>
+      <div>
+        <p class="eyebrow">Commodity</p>
+        <p>{{ booking.commodity or '-' }}</p>
+      </div>
+      <div>
+        <p class="eyebrow">Pieces</p>
+        <p>{{ booking.pieces }}</p>
+      </div>
+      <div>
+        <p class="eyebrow">Delivery address</p>
+        <p>{{ booking.deliveryAddress }}</p>
+      </div>
+      <div>
+        <p class="eyebrow">Contact</p>
+        <p>{{ booking.deliveryContact }}</p>
+      </div>
+    </div>
+    <form method="POST">
+      <label>
+        <span>Your name (driver / receiver)</span>
+        <input type="text" name="scanner_name" placeholder="e.g. John Dlamini"
+               required>
+      </label>
+      <button type="submit" class="primary-button wide-button">
+        OK Confirm Delivery & Generate Invoice
+      </button>
+    </form>
+  </section>
+
+  <p>Confirming will mark this shipment as <strong>Delivered</strong>, trigger invoice generation, and notify the shipper's finance team.</p>
+</div>
+{% endblock %}

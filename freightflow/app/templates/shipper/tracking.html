@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal</p>
+      <h1>Live tracking - {{ booking.ref }}</h1>
+      <p class="topbar-copy">{{ booking.route }} - {{ booking.supplier }}</p>
+    </div>
+    <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+  </div>
+
+  <div class="grid two-up">
+    <div class="stack">
+      <!-- Live map -->
+      <div class="ffn-sa-map-shell large" data-origin="{{ booking.collectionCity or booking.collectionAddress or 'Johannesburg, GP' }}" data-destination="{{ booking.deliveryCity or booking.deliveryAddress or 'Durban, KZN' }}" data-current="{{ booking.currentCity or 'Pietermaritzburg' }}" data-status="{{ booking.status }}" data-summary="{{ booking.route }} - live driver route on South African map">
+        <div class="ffn-sa-map"></div>
+      </div>
+      <div>
+        <span class="stat-pill" id="speed-pill">Speed: - km/h</span>
+        <span class="stat-pill" id="eta-pill">ETA: calculating...</span>
+        <span class="stat-pill" id="map-coords">Waiting for location...</span>
+      </div>
+
+      <!-- Location log -->
+      <section class="panel">
+        <div class="panel-head"><h2>Location feed</h2><p>GPS updates every 3 seconds from the driver's app</p></div>
+        <div id="location-log"></div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <!-- Status timeline -->
+      <section class="panel">
+        <div class="panel-head"><h2>Delivery timeline</h2></div>
+        {% set confirmed_statuses = ['Confirmed','Pending Dispatch','Awaiting Operations Review','Accepted - Awaiting Assignment','Driver Assigned','Ready for Collection','Navigating to Collection','Collected','In Transit','Approaching Destination','Delivered','Closed'] %}
+        {% set collected_statuses = ['Collected','In Transit','Approaching Destination','Delivered','Closed'] %}
+        {% set transit_statuses = ['In Transit','Approaching Destination','Delivered','Closed'] %}
+        {% set steps = [
+          ('Booking confirmed', booking.createdAt, booking.status in confirmed_statuses, False),
+          ('Cargo collected (QR scan)', booking.collectedAt, booking.status in collected_statuses, booking.status == 'Navigating to Collection'),
+          ('In transit', booking.collectedAt, booking.status in transit_statuses, booking.status == 'Collected'),
+          ('Delivered (QR scan)', booking.deliveredAt, booking.status == 'Delivered', False),
+        ] %}
+        {% for label, ts, done, active in steps %}
+        <div class="timeline-step">
+          <div>
+            <div class="step-dot {% if done %}done{% elif active %}active{% endif %}"></div>
+            {% if not loop.last %}<div class="step-line {% if done %}done{% endif %}"></div>{% endif %}
+          </div>
+          <div>
+            <strong>{{ label }}</strong>
+            {% if ts %}<p class="muted">{{ ts }}</p>{% endif %}
+            {% if active %}<p>Active Currently here</p>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+
+      <!-- Driver card -->
+      <section class="panel">
+        <div class="panel-head"><h2>Driver</h2></div>
+        <div>
+          <div>
+            {{ booking.driverName.split()[0][0] }}{{ booking.driverName.split()[-1][0] }}
+          </div>
+          <div>
+            <strong>{{ booking.driverName }}</strong>
+            <p class="muted">{{ booking.vehicleReg }}</p>
+          </div>
+        </div>
+        <div>
+          <p>Lock Driver contact details are not shared directly. Use the Reports section to raise any issues.</p>
+        </div>
+      </section>
+
+      <!-- Booking summary -->
+      <section class="panel">
+        <div class="panel-head"><h2>Booking summary</h2></div>
+        <div class="stack">
+          <div class="summary-row"><span>Reference</span><strong>{{ booking.ref }}</strong></div>
+          <div class="summary-row"><span>Route</span><strong>{{ booking.route }}</strong></div>
+          <div class="summary-row"><span>Cargo</span><strong>{{ booking.pieces }} {{ booking.unitType }} - {{ booking.commodity }}</strong></div>
+          <div class="summary-row"><span>Operations</span><strong>{{ booking.supplier }}</strong></div>
+          {% if booking.dcSlotDate %}
+          <div class="summary-row"><span>DC slot</span><strong>{{ booking.dcSlotDate }} {{ booking.dcSlotTime }}</strong></div>
+          {% endif %}
+        </div>
+        <div>
+          <button onclick="copyTrackingLink()" class="ghost-button wide-button">Link Copy public tracking link</button>
+          <a href="{{ url_for('shipper.waybill', ref=booking.ref) }}" class="ghost-button wide-button">Doc Download waybill</a>
+          <a href="{{ '#' }}?ref={{ booking.ref }}" class="ghost-button wide-button">Alert Report an issue</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const socket = io();
+const bookingRef = "{{ booking.ref }}";
+const log = document.getElementById('location-log');
+
+socket.on('connect', () => {
+  socket.emit('subscribe_tracking', { booking_ref: bookingRef });
+  appendLog('Connected to live tracking server...', '#16a34a');
+});
+
+socket.on('location_update', data => {
+  if (data.booking_ref !== bookingRef) return;
+  document.getElementById('map-coords').textContent = `${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`;
+  const mapLabel = document.getElementById('map-label');
+  if (mapLabel) mapLabel.textContent = 'Driver is moving - Live';
+  document.getElementById('speed-pill').textContent = `Speed: ${data.speed} km/h`;
+  document.getElementById('eta-pill').textContent = `ETA: ${data.eta || 'calculating...'}`;
+  appendLog(`[${data.timestamp}] ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} - ${data.speed}km/h`, '#155FA0');
+});
+
+socket.on('qr_event', data => {
+  if (data.booking_ref !== bookingRef) return;
+  const msgs = { collect:'OK Driver confirmed collection', deliver:'Cargo Delivery confirmed', pod:'Camera POD photo uploaded' };
+  appendLog(msgs[data.event] || data.event, '#16a34a');
+});
+
+socket.on('driver_issue', data => {
+  appendLog('Warning Driver reported: ' + data.type, '#d97706');
+});
+
+function appendLog(text, color) {
+  log.innerHTML = `<span>${text}</span>\n` + log.innerHTML;
+}
+function copyTrackingLink(){
+  const url = window.location.origin + '/track/' + bookingRef;
+  navigator.clipboard.writeText(url).then(()=>alert('Public tracking link copied!\n\n' + url));
+}
+</script>
+{% if google_maps_key %}<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_key }}&v=weekly&callback=initFfnSaMaps" async defer></script>{% endif %}
+{% endblock %}

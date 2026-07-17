@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Bookings</p>
+      <h1>Reorder Reorder Shipment</h1>
+      <p class="topbar-copy">Re-booking {{ original.ref }}. All details are pre-filled - adjust anything and confirm.</p>
+    </div>
+    <div class="button-row">
+      <a href="{{ url_for('shipper.bookings') }}" class="ghost-button">← Back to bookings</a>
+    </div>
+  </div>
+
+  <!-- Original booking summary -->
+  <div>
+    <p class="eyebrow">Original booking</p>
+    <div>
+      <span><strong>Ref:</strong> {{ original.ref }}</span>
+      <span><strong>Route:</strong> {{ original.route }}</span>
+      <span><strong>Supplier:</strong> {{ original.supplier }}</span>
+      <span><strong>Value:</strong> {{ zar(original.value) }}</span>
+      <span><strong>Status:</strong> {{ original.status }}</span>
+    </div>
+  </div>
+
+  <div class="reorder-card">
+    <h2>New booking details</h2>
+    <form action="{{ url_for('shipper.reorder_confirm', ref=original.ref) }}" method="POST">
+      <div class="field-row">
+        <div class="reorder-field">
+          <label>Collection address</label>
+          <input type="text" name="collection_address" value="{{ original.collectionAddress }}">
+        </div>
+        <div class="reorder-field">
+          <label>Delivery address</label>
+          <input type="text" name="delivery_address" value="{{ original.deliveryAddress }}">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="reorder-field">
+          <label>Collection date</label>
+          <input type="date" name="collection_date" value="">
+        </div>
+        <div class="reorder-field">
+          <label>Commodity</label>
+          <input type="text" name="commodity" value="{{ original.commodity }}">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="reorder-field">
+          <label>Pieces / units</label>
+          <input type="number" name="pieces" value="{{ original.pieces }}">
+        </div>
+        <div class="reorder-field">
+          <label>Weight per item (kg)</label>
+          <input type="number" name="weight" value="{{ original.weightPerItem }}">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="reorder-field">
+          <label>Preferred supplier</label>
+          <select name="supplier_pref">
+            <option value="">Same supplier ({{ original.supplier }})</option>
+            <option value="ai">Let FreightFlow AI choose</option>
+          </select>
+        </div>
+        <div class="reorder-field">
+          <label>Collection contact</label>
+          <input type="text" name="collection_contact" value="{{ original.collectionContact }}">
+        </div>
+      </div>
+
+      <div>
+        <button type="submit" class="primary-button">Reorder Confirm reorder</button>
+        <a href="{{ url_for('shipper.bookings') }}" class="ghost-button">Cancel</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Previous details reference -->
+  <div class="stat-card">
+    <p class="eyebrow">Original shipment reference details</p>
+    <div>
+      <div><p class="small-note">Collection contact</p><strong>{{ original.collectionContact }}</strong></div>
+      <div><p class="small-note">Delivery contact</p><strong>{{ original.deliveryContact }}</strong></div>
+      <div><p class="small-note">Driver</p><strong>{{ original.driverName }}</strong></div>
+      <div><p class="small-note">Vehicle reg</p><strong>{{ original.vehicleReg }}</strong></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

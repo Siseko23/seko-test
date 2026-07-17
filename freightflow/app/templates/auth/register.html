@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create Customer Account - FreightFlow Operations</title>
+
+
+
+  
+  
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=5"></head>
+<body><div class="auth-layout"><div class="auth-panel">
+<div class="auth-register-shell">
+  <div class="brand">FreightFlow <span>Operations</span></div>
+  <div class="auth-card auth-register-card">
+    <h1>Create your customer account</h1>
+    <p class="sub">Request transport, accept quotations, track deliveries and manage your documents.</p>
+    <div class="notice">This public form creates customer accounts only. Operations, drivers and internal operators are created securely by the Company Admin.</div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      <section class="auth-form-section">
+        <h2>Contact details</h2>
+        <div class="auth-form-grid">
+          <div class="field"><label>First name *</label><input name="first_name" required value="{{ request.form.get('first_name','') }}"></div>
+          <div class="field"><label>Last name *</label><input name="last_name" required value="{{ request.form.get('last_name','') }}"></div>
+          <div class="field"><label>Email address *</label><input type="email" name="email" required value="{{ request.form.get('email','') }}"></div>
+          <div class="field"><label>Phone number</label><input type="tel" name="phone" value="{{ request.form.get('phone','') }}" placeholder="+27 82 000 0000"></div>
+          <div class="field"><label>Password *</label><input type="password" name="password" required minlength="8" placeholder="Minimum 8 characters"></div>
+          <div class="field"><label>Confirm password *</label><input type="password" name="confirm_password" required minlength="8"></div>
+        </div>
+      </section>
+
+      <section class="auth-form-section">
+        <h2>Company profile</h2>
+        <div class="auth-form-grid">
+          <div class="field"><label>Account type</label><select name="account_type" id="accountType"><option value="Business">Business</option><option value="Individual">Individual</option></select></div>
+          <div class="field"><label>Company / trading name *</label><input name="company_name" id="companyName" value="{{ request.form.get('company_name','') }}"></div>
+          <div class="field"><label>VAT number</label><input name="vat_number" value="{{ request.form.get('vat_number','') }}"></div>
+          <div class="field"><label>Industry</label><input name="industry" value="{{ request.form.get('industry','') }}" placeholder="Manufacturing, Retail, FMCG..."></div>
+          <div class="field auth-field-full"><label>Business / billing address</label><input name="address" value="{{ request.form.get('address','') }}"></div>
+          <div class="field"><label>City</label><input name="city" value="{{ request.form.get('city','') }}"></div>
+          <div class="field"><label>Province</label><select name="province"><option value="">Select province</option><option>KwaZulu-Natal</option><option>Gauteng</option><option>Western Cape</option><option>Eastern Cape</option><option>Free State</option><option>Limpopo</option><option>Mpumalanga</option><option>North West</option><option>Northern Cape</option></select></div>
+        </div>
+      </section>
+
+      <section class="auth-form-section">
+        <h2>Finance contact</h2>
+        <div class="auth-form-grid">
+          <div class="field"><label>Finance contact name</label><input name="finance_contact_name" value="{{ request.form.get('finance_contact_name','') }}"></div>
+          <div class="field"><label>Finance contact email</label><input type="email" name="finance_contact_email" value="{{ request.form.get('finance_contact_email','') }}"></div>
+        </div>
+      </section>
+
+      <button class="primary-button auth-submit" type="submit">Create customer account</button>
+      <p class="auth-foot">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+    </form>
+  </div>
+</div>
+<script>
+const accountType=document.getElementById('accountType'), companyName=document.getElementById('companyName');
+function syncCompanyRequirement(){companyName.required=accountType.value==='Business';companyName.labels?.[0];}
+accountType.addEventListener('change',syncCompanyRequirement);syncCompanyRequirement();
+</script>
+</div><aside class="auth-visual"><img src="https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=1800&q=80" alt="Freight terminal"><div class="auth-visual-copy"><span class="eyebrow">Customer Access</span><h2>Move with command.</h2></div></aside></div></body>
+</html>

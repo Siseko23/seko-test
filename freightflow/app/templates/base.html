@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreightFlow Operations{% if title %} — {{ title }}{% endif %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=6">
+{% block extra_head %}{% endblock %}
+</head>
+<body data-role="{{ role or 'public' }}">
+
+<!-- Top bar -->
+<header class="topbar-fixed">
+  <div class="topbar-left">
+    <a href="{{ url_for('public.index') }}" class="brand-lockup">
+      <div class="brand-mark">FF</div>
+      <span class="brand-text">
+        <strong>FreightFlow Operations</strong>
+        <small>Logistics platform</small>
+      </span>
+    </a>
+    {% if role %}
+    <button class="sidebar-toggle" onclick="toggleSidebar()" title="Toggle sidebar" id="sidebar-toggle-btn">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <rect y="2" width="16" height="1.8" rx=".9" fill="currentColor"/>
+        <rect y="7.1" width="16" height="1.8" rx=".9" fill="currentColor"/>
+        <rect y="12.2" width="16" height="1.8" rx=".9" fill="currentColor"/>
+      </svg>
+    </button>
+    {% endif %}
+  </div>
+
+  <span class="topbar-title">{% if title %}{{ title }}{% endif %}</span>
+
+  <div class="topbar-right">
+    {% if role %}
+    <div class="bell-wrap" id="bell-wrap">
+      <button class="bell-btn" onclick="toggleBell()" id="bell-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Open notifications">
+        <iconify-icon icon="solar:bell-linear" width="18" height="18"></iconify-icon>
+        <span class="bell-label">Notifications</span>
+        {% if bell_count and bell_count > 0 %}<span class="bell-badge" id="bell-badge">{{ bell_count }}</span>{% endif %}
+      </button>
+      <section class="bell-dropdown" id="bell-dropdown" aria-label="Recent notifications">
+        <div class="bell-header">
+          <div>
+            <span class="notification-kicker">Command feed</span>
+            <h4>Notifications</h4>
+          </div>
+          <button onclick="markAllRead()" type="button" class="notification-clear">Mark all read</button>
+        </div>
+        <div class="bell-list" id="bell-list">
+          {% for n in bell_notifications %}
+          <a href="{{ n.link }}" class="bell-notif-item notification-{{ n.type }} {% if not n.read %}unread{% endif %}" data-notification-id="{{ n.id }}" onclick="markRead('{{ n.id }}', this);">
+            <span class="bell-icon-wrap"><iconify-icon icon="{{ n.icon }}" width="20" height="20"></iconify-icon></span>
+            <span class="bell-notif-copy">
+              <strong>{{ n.title }}</strong>
+              <span>{{ n.detail }}</span>
+              <time>{{ n.time }}</time>
+            </span>
+            {% if not n.read %}<span class="notification-dot" aria-label="Unread"></span>{% endif %}
+          </a>
+          {% endfor %}
+          {% if not bell_notifications %}
+          <div class="notification-empty">
+            <iconify-icon icon="solar:bell-off-linear" width="28" height="28"></iconify-icon>
+            <strong>Command feed clear</strong>
+            <span>No new notifications require attention.</span>
+          </div>
+          {% endif %}
+        </div>
+        <a class="bell-footer" href="{{ notifications_link }}">
+          <span>Open notification centre</span>
+          <iconify-icon icon="solar:arrow-right-linear" width="18" height="18"></iconify-icon>
+        </a>
+      </section>
+    </div>
+    <button class="dark-toggle" onclick="toggleDark()" id="dark-toggle" title="Toggle dark mode">Dark</button>
+    <a href="{{ url_for('auth.logout') }}" class="ghost-button">Log out</a>
+    {% else %}
+    <button class="dark-toggle" onclick="toggleDark()" id="dark-toggle" title="Toggle dark mode">Dark</button>
+    <a href="{{ url_for('auth.login') }}" class="primary-button">Log in</a>
+    {% endif %}
+  </div>
+</header>
+
+<!-- Mobile overlay -->
+<div class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+{% if role %}
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-inner">
+
+    {% if role == 'shipper' %}
+      <div class="sidebar-section-label">Customer workspace</div>
+      <a href="{{ url_for('shipper.dashboard') }}" class="sidebar-link {% if request.endpoint=='shipper.dashboard' %}active{% endif %}" data-tip="Overview">
+        <span class="sidebar-icon">Menu</span><span class="sidebar-label">Overview</span>
+      </a>
+      <a href="{{ url_for('auth.profile') }}" class="sidebar-link {% if request.endpoint=='auth.profile' %}active{% endif %}" data-tip="Profile">
+        <span class="sidebar-icon">User</span><span class="sidebar-label">Profile</span>
+      </a>
+
+      <div class="sidebar-section-label">Shipments</div>
+      <a href="{{ url_for('shipper.new_booking') }}" class="sidebar-link {% if request.endpoint=='shipper.new_booking' %}active{% endif %}" data-tip="New shipment">
+        <span class="sidebar-icon">+</span><span class="sidebar-label">New shipment</span>
+      </a>
+      <a href="{{ url_for('shipper.bookings', status='Pending Quotes') }}" class="sidebar-link {% if request.endpoint=='shipper.bookings' and request.args.get('status')=='Pending Quotes' %}active{% endif %}" data-tip="Quotes">
+        <span class="sidebar-icon">List</span><span class="sidebar-label">Quotes</span>
+      </a>
+      <a href="{{ url_for('shipper.bookings') }}" class="sidebar-link {% if request.endpoint=='shipper.bookings' and not request.args.get('status') %}active{% endif %}" data-tip="Bookings">
+        <span class="sidebar-icon">Cargo</span><span class="sidebar-label">Bookings</span>
+      </a>
+      <a href="{{ url_for('shipper.bookings', status='In Transit') }}" class="sidebar-link {% if request.endpoint=='shipper.bookings' and request.args.get('status')=='In Transit' %}active{% endif %}" data-tip="Tracking">
+        <span class="sidebar-icon">Location</span><span class="sidebar-label">Tracking</span>
+      </a>
+      <a href="{{ url_for('shipper.address_book') }}" class="sidebar-link {% if request.endpoint=='shipper.address_book' %}active{% endif %}" data-tip="Address book">
+        <span class="sidebar-icon">Files</span><span class="sidebar-label">Address book</span>
+      </a>
+
+      <div class="sidebar-section-label">Finance</div>
+      <a href="{{ url_for('shipper.invoices') }}" class="sidebar-link {% if request.endpoint=='shipper.invoices' %}active{% endif %}" data-tip="Payments">
+        <span class="sidebar-icon">Card</span><span class="sidebar-label">Payments</span>
+      </a>
+      <a href="{{ url_for('shipper.invoices') }}" class="sidebar-link {% if request.endpoint=='shipper.invoices' %}active{% endif %}" data-tip="Invoices">
+        <span class="sidebar-icon">Invoice</span><span class="sidebar-label">Invoices</span>
+      </a>
+
+      <div class="sidebar-section-label">Security</div>
+      <a href="{{ url_for('shipper.bookings') }}" class="sidebar-link" data-tip="GIT Insurance">
+        <span class="sidebar-icon">Shield</span><span class="sidebar-label">GIT Insurance</span>
+      </a>
+
+      <div class="sidebar-section-label">Intelligence</div>
+      <a href="{{ url_for('shipper.analytics') }}" class="sidebar-link {% if request.endpoint=='shipper.analytics' %}active{% endif %}" data-tip="Spend analytics">
+        <span class="sidebar-icon">Chart</span><span class="sidebar-label">Spend analytics</span>
+      </a>
+      <a href="{{ url_for('shipper.health_score') }}" class="sidebar-link {% if request.endpoint=='shipper.health_score' %}active{% endif %}" data-tip="Health score">
+        <span class="sidebar-icon">Health</span><span class="sidebar-label">Health score</span>
+      </a>
+      <a href="{{ url_for('shipper.complaints') }}" class="sidebar-link {% if 'complaint' in (request.endpoint or '') %}active{% endif %}" data-tip="Reports & Complaints">
+        <span class="sidebar-icon">Alert</span><span class="sidebar-label">Reports</span>
+      </a>
+      <a href="{{ url_for('shipper.profile') }}" class="sidebar-link {% if request.endpoint=='shipper.profile' %}active{% endif %}" data-tip="Profile">
+        <span class="sidebar-icon">Company</span><span class="sidebar-label">Profile</span>
+      </a>
+      <a href="{{ url_for('shipper.ai_insights') }}" class="sidebar-link {% if request.endpoint=='shipper.ai_insights' %}active{% endif %}" data-tip="AI insights">
+        <span class="sidebar-icon">AI</span><span class="sidebar-label">AI insights</span>
+      </a>
+      <a href="{{ url_for('shipper.opportunities') }}" class="sidebar-link {% if request.endpoint=='shipper.opportunities' %}active{% endif %}" data-tip="Opportunities">
+        <span class="sidebar-icon">Tip</span><span class="sidebar-label">Opportunities</span>
+      </a>
+      <a href="{{ url_for('shipper.risk') }}" class="sidebar-link {% if request.endpoint=='shipper.risk' %}active{% endif %}" data-tip="Risk tracker">
+        <span class="sidebar-icon">Warning</span><span class="sidebar-label">Risk tracker</span>
+      </a>
+      <a href="{{ url_for('shipper.bookings') }}" class="sidebar-link {% if request.endpoint=='shipper.bookings' %}active{% endif %}" data-tip="Route recs">
+        <span class="sidebar-icon">Map</span><span class="sidebar-label">Route recs</span>
+      </a>
+      <a href="{{ url_for('shipper.ai_assistant') }}" class="sidebar-link {% if request.endpoint=='shipper.ai_assistant' %}active{% endif %}" data-tip="AI assistant">
+        <span class="sidebar-icon">AI</span><span class="sidebar-label">AI assistant</span>
+      </a>
+
+    {% elif role in ('supplier', 'admin') %}
+      <div class="sidebar-section-label">Operations</div>
+      <a href="{{ url_for('tms.control_tower') }}" class="sidebar-link {% if request.endpoint in ('tms.control_tower','tms.operations_booking') %}active{% endif %}"><span class="sidebar-icon">CT</span><span class="sidebar-label">Control Tower</span></a>
+      <a href="{{ url_for('tms.control_tower') }}" class="sidebar-link"><span class="sidebar-icon">J</span><span class="sidebar-label">Customer Jobs</span></a>
+      <a href="{{ url_for('tms.control_tower') }}" class="sidebar-link"><span class="sidebar-icon">D</span><span class="sidebar-label">Dispatch</span></a>
+      <a href="{{ url_for('supplier.route_planner') }}" class="sidebar-link {% if request.endpoint=='supplier.route_planner' %}active{% endif %}"><span class="sidebar-icon">Map</span><span class="sidebar-label">Route Planner</span></a>
+      <a href="{{ url_for('supplier.return_loads') }}" class="sidebar-link {% if request.endpoint=='supplier.return_loads' %}active{% endif %}"><span class="sidebar-icon">RL</span><span class="sidebar-label">Return Loads</span></a>
+      <a href="{{ url_for('supplier.capacity') }}" class="sidebar-link {% if request.endpoint=='supplier.capacity' %}active{% endif %}"><span class="sidebar-icon">Cap</span><span class="sidebar-label">Capacity</span></a>
+      <div class="sidebar-section-label">Fleet</div>
+      <a href="{{ url_for('supplier.fleet') }}" class="sidebar-link {% if request.endpoint=='supplier.fleet' %}active{% endif %}"><span class="sidebar-icon">H</span><span class="sidebar-label">Horses</span></a>
+      <a href="{{ url_for('supplier.trailers') }}" class="sidebar-link {% if request.endpoint=='supplier.trailers' %}active{% endif %}"><span class="sidebar-icon">T</span><span class="sidebar-label">Trailers</span></a>
+      <a href="{{ url_for('supplier.drivers') }}" class="sidebar-link {% if request.endpoint=='supplier.drivers' %}active{% endif %}"><span class="sidebar-icon">Dr</span><span class="sidebar-label">Drivers</span></a>
+      <a href="{{ url_for('supplier.maintenance') }}" class="sidebar-link {% if request.endpoint=='supplier.maintenance' %}active{% endif %}"><span class="sidebar-icon">M</span><span class="sidebar-label">Maintenance</span></a>
+      <a href="{{ url_for('supplier.compliance') }}" class="sidebar-link {% if request.endpoint=='supplier.compliance' %}active{% endif %}"><span class="sidebar-icon">C</span><span class="sidebar-label">Compliance</span></a>
+      <div class="sidebar-section-label">Finance & Records</div>
+      <a href="{{ url_for('supplier.documents') }}" class="sidebar-link {% if request.endpoint=='supplier.documents' %}active{% endif %}"><span class="sidebar-icon">Doc</span><span class="sidebar-label">Documents</span></a>
+      <a href="{{ url_for('supplier.invoices') }}" class="sidebar-link {% if request.endpoint=='supplier.invoices' %}active{% endif %}"><span class="sidebar-icon">Inv</span><span class="sidebar-label">Invoices</span></a>
+      <a href="{{ url_for('supplier.banking') }}" class="sidebar-link {% if request.endpoint=='supplier.banking' %}active{% endif %}"><span class="sidebar-icon">Pay</span><span class="sidebar-label">Payments</span></a>
+      <a href="{{ url_for('supplier.reports') }}" class="sidebar-link {% if 'supplier.report' in request.endpoint %}active{% endif %}"><span class="sidebar-icon">R</span><span class="sidebar-label">Reports</span></a>
+      <div class="sidebar-section-label">Company administration</div>
+      <a href="{{ url_for('admin.users') }}" class="sidebar-link {% if request.endpoint=='admin.users' %}active{% endif %}"><span class="sidebar-icon">U</span><span class="sidebar-label">Users & Roles</span></a>
+      <a href="{{ url_for('admin.bookings') }}" class="sidebar-link {% if request.endpoint=='admin.bookings' %}active{% endif %}"><span class="sidebar-icon">A</span><span class="sidebar-label">Job Oversight</span></a>
+      <a href="{{ url_for('admin.payouts') }}" class="sidebar-link {% if request.endpoint=='admin.payouts' %}active{% endif %}"><span class="sidebar-icon">F</span><span class="sidebar-label">Finance Review</span></a>
+      <a href="{{ url_for('admin.documents') }}" class="sidebar-link {% if request.endpoint=='admin.documents' %}active{% endif %}"><span class="sidebar-icon">D</span><span class="sidebar-label">Document Control</span></a>
+      <a href="{{ url_for('admin.executive_reports') }}" class="sidebar-link {% if request.endpoint=='admin.executive_reports' %}active{% endif %}"><span class="sidebar-icon">R</span><span class="sidebar-label">Executive Reports</span></a>
+      <a href="{{ url_for('admin.settings') }}" class="sidebar-link {% if request.endpoint=='admin.settings' %}active{% endif %}"><span class="sidebar-icon">S</span><span class="sidebar-label">Company Settings</span></a>
+      <a href="{{ url_for('auth.profile') }}" class="sidebar-link {% if request.endpoint=='auth.profile' %}active{% endif %}"><span class="sidebar-icon">P</span><span class="sidebar-label">My Profile</span></a>
+    {% elif role == 'driver' %}
+      <div class="sidebar-section-label">Driver</div>
+      <a href="{{ url_for('driver.app_home') }}" class="sidebar-link {% if request.endpoint in ['driver.app_home','driver.app_job'] %}active{% endif %}" data-tip="My bookings">
+        <span class="sidebar-icon">Cargo</span><span class="sidebar-label">My bookings</span>
+      </a>
+      <a href="{{ url_for('auth.profile') }}" class="sidebar-link {% if request.endpoint=='auth.profile' %}active{% endif %}" data-tip="Profile & license">
+        <span class="sidebar-icon">User</span><span class="sidebar-label">Profile & license</span>
+      </a>
+      <a href="{{ url_for('driver.chat') }}" class="sidebar-link {% if request.endpoint=='driver.chat' %}active{% endif %}" data-tip="Chat">
+        <span class="sidebar-icon">Chat</span><span class="sidebar-label">Contact Operations</span>
+      </a>
+    {% endif %}
+
+  </div>
+
+  <!-- User info footer -->
+  <div class="sidebar-footer">
+    <div class="user-avatar">{{ user[0]|upper if user else 'U' }}</div>
+    <div class="sidebar-user-info">
+      <strong>{{ user }}</strong>
+      <span>{{ 'Operations' if role == 'supplier' else role }}</span>
+    </div>
+  </div>
+</nav>
+{% endif %}
+
+<!-- Page body -->
+<div class="page-shell">
+  <main class="app-shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="global-flash-stack">
+        {% for category, message in messages %}
+        <div class="flash {{ category }}">
+          <span>{% if category=='success' %}OK{% elif category=='error' %}Warning{% elif category=='warning' %}Alert{% else %}Info{% endif %}</span>
+          <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <span class="small-note">FreightFlow Operations &copy; 2026</span>
+    <span class="small-note"><a href="mailto:support@movement.com">support@movement.com</a></span>
+  </footer>
+</div>
+
+<script src="{{ url_for('static', filename='js/ffn-sa-map.js') }}"></script>
+{% block scripts %}{% endblock %}
+<script>
+// -- Sidebar --
+function toggleSidebar() {
+  const isMobile = window.innerWidth <= 900;
+  if (isMobile) {
+    document.body.classList.toggle('sidebar-open');
+  } else {
+    document.body.classList.toggle('sidebar-collapsed');
+    localStorage.setItem('ffn-sidebar-collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+  }
+}
+function closeSidebar() {
+  document.body.classList.remove('sidebar-open');
+}
+(function() {
+  if (localStorage.getItem('ffn-sidebar-collapsed') === '1' && window.innerWidth > 900) {
+    document.body.classList.add('sidebar-collapsed');
+  }
+})();
+
+// -- Dark mode --
+function toggleDark() {
+  const on = document.body.classList.toggle('dark-mode');
+  localStorage.setItem('ffn-dark', on ? '1' : '0');
+  document.getElementById('dark-toggle').textContent = on ? 'Light' : 'Dark';
+}
+(function() {
+  if (localStorage.getItem('ffn-dark') === '1') {
+    document.body.classList.add('dark-mode');
+    const btn = document.getElementById('dark-toggle');
+    if (btn) btn.textContent = 'Light';
+  }
+})();
+
+// -- Bell --
+function toggleBell() {
+  const dropdown = document.getElementById('bell-dropdown');
+  const button = document.getElementById('bell-btn');
+  const open = dropdown.classList.toggle('open');
+  button.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('click', function(e) {
+  const wrap = document.getElementById('bell-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    document.getElementById('bell-dropdown').classList.remove('open');
+  }
+});
+function refreshNotificationBadge() {
+  const unread = document.querySelectorAll('.bell-notif-item.unread').length;
+  const badge = document.getElementById('bell-badge');
+  if (unread === 0) { if (badge) badge.remove(); return; }
+  if (badge) badge.textContent = unread;
+}
+function markRead(id, element) {
+  if (element) {
+    element.classList.remove('unread');
+    const dot = element.querySelector('.notification-dot');
+    if (dot) dot.remove();
+    refreshNotificationBadge();
+  }
+  fetch('/api/notifications/mark-read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+}
+function markAllRead() {
+  document.querySelectorAll('.bell-notif-item.unread').forEach(item => {
+    item.classList.remove('unread');
+    const dot = item.querySelector('.notification-dot');
+    if (dot) dot.remove();
+  });
+  refreshNotificationBadge();
+  fetch('/api/notifications/mark-read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'all' }) });
+}
+
+// -- Admin shortcuts --
+{% if role == 'admin' %}
+document.addEventListener('keydown', function(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'a' || e.key === 'A') { const b = document.querySelector('[data-shortcut="approve"]'); if (b) { b.click(); showToast('OK Approve triggered'); } }
+  if (e.key === 'r' || e.key === 'R') { const b = document.querySelector('[data-shortcut="reject"]'); if (b) { b.click(); showToast('X Reject triggered'); } }
+  if (e.key === '/') { e.preventDefault(); const s = document.querySelector('input[type=search],input[placeholder*=earch]'); if (s) s.focus(); }
+});
+function showToast(msg) {
+  let t = document.getElementById('shortcut-toast');
+  if (!t) { t = document.createElement('div'); t.id = 'shortcut-toast'; t.style.cssText = 'position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;padding:.55rem 1.3rem;border-radius:999px;font-size:.83rem;font-weight:600;z-index:9999;transition:opacity .3s;box-shadow:var(--shadow)'; document.body.appendChild(t); }
+  t.textContent = msg; t.style.opacity = '1';
+  clearTimeout(t._t); t._t = setTimeout(() => { t.style.opacity = '0'; }, 1800);
+}
+{% endif %}
+</script>
+
+{% if current_user.is_authenticated and current_user.role == 'shipper' %}
+<!-- -- Kargo AI Chat Bubble ----------------------------------------------- -->
+
+
+<div id="kargo-bubble">
+  <div id="kargo-window">
+    <div id="kargo-header">
+      <div id="kargo-avatar">Kargo</div>
+      <div id="kargo-header-text">
+        <strong>Kargo</strong>
+        <span>FreightFlow AI Assistant</span>
+      </div>
+      <button id="kargo-close" onclick="kargoToggle()" title="Close">x</button>
+    </div>
+    <div id="kargo-messages">
+      <div class="k-msg bot">Hey {{ current_user.first_name or 'there' }}!  I'm Kargo - I can check your bookings, explain statuses, and help with complaints. What do you need?</div>
+      <div class="k-suggestions">
+        <span class="k-chip" onclick="kargoSend('What are my active bookings?')">Active bookings</span>
+        <span class="k-chip" onclick="kargoSend('Any bookings delayed or at risk?')">Delays / risks</span>
+        <span class="k-chip" onclick="kargoSend('Show my open complaints')">My complaints</span>
+        <span class="k-chip" onclick="kargoSend('How do I raise a complaint?')">Raise complaint</span>
+      </div>
+    </div>
+    <div id="kargo-input-row">
+      <textarea id="kargo-input" placeholder="Ask Kargo anything..." rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();kargoSend()}"></textarea>
+      <button id="kargo-send" onclick="kargoSend()" title="Send">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <button id="kargo-toggle" onclick="kargoToggle()" title="Chat with Kargo">
+    <!-- chat icon -->
+    <svg id="kargo-icon-chat" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+    <!-- close X icon (shown when open) -->
+    <svg id="kargo-icon-x" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+  </button>
+</div>
+
+<script>
+(function(){
+  const WIN  = document.getElementById('kargo-window');
+  const MSGS = document.getElementById('kargo-messages');
+  const INP  = document.getElementById('kargo-input');
+  const CHAT_ICON = document.getElementById('kargo-icon-chat');
+  const X_ICON    = document.getElementById('kargo-icon-x');
+
+  let history = [];   // [{role,content}]
+  let busy    = false;
+
+  window.kargoToggle = function() {
+    const isOpen = WIN.classList.toggle('open');
+    CHAT_ICON.style.display = isOpen ? 'none' : '';
+    X_ICON.style.display    = isOpen ? '' : 'none';
+    if (isOpen) { INP.focus(); scrollBottom(); }
+  };
+
+  window.kargoSend = function(text) {
+    const msg = (text || INP.value).trim();
+    if (!msg || busy) return;
+    INP.value = '';
+    addMsg('user', msg);
+    history.push({role:'user', content: msg});
+    showTyping();
+    busy = true;
+
+    fetch('{{ url_for("shipper.kargo_chat") }}', {
+      method:  'POST',
+      headers: {'Content-Type':'application/json'},
+      body:    JSON.stringify({messages: history}),
+    })
+    .then(r => r.json())
+    .then(d => {
+      removeTyping();
+      const reply = d.reply || 'Sorry, I couldn\'t get a response. Try again.';
+      addMsg('bot', reply);
+      history.push({role:'assistant', content: reply});
+      busy = false;
+    })
+    .catch(() => {
+      removeTyping();
+      addMsg('bot', 'Something went wrong. Please try again in a moment.');
+      busy = false;
+    });
+  };
+
+  function addMsg(role, text) {
+    // Remove suggestion chips after first user message
+    if (role === 'user') {
+      const chips = MSGS.querySelector('.k-suggestions');
+      if (chips) chips.remove();
+    }
+    const div = document.createElement('div');
+    div.className = 'k-msg ' + role;
+    div.textContent = text;
+    MSGS.appendChild(div);
+    scrollBottom();
+  }
+
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'k-msg bot typing';
+    div.id = 'kargo-typing';
+    div.textContent = 'Kargo is thinking...';
+    MSGS.appendChild(div);
+    scrollBottom();
+  }
+
+  function removeTyping() {
+    const t = document.getElementById('kargo-typing');
+    if (t) t.remove();
+  }
+
+  function scrollBottom() {
+    MSGS.scrollTop = MSGS.scrollHeight;
+  }
+
+  // Auto-resize textarea
+  INP.addEventListener('input', function(){
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 96) + 'px';
+  });
+})();
+</script>
+{% endif %}
+
+</body>
+</html>

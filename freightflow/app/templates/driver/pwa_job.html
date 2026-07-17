@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="manifest" href="{{ url_for('static', filename='driver/manifest.json') }}">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<div class="driver-phone-shell">
+  <section class="driver-job-header">
+    <a href="{{ url_for('driver.app_home') }}" class="driver-back">Back to jobs</a>
+    <span>{{ booking.displayStatus or booking.status }}</span>
+    <h1>{{ booking.ref }}</h1>
+    <p>{{ booking.collectionCity }} to {{ booking.deliveryCity }}</p>
+  </section>
+
+  <section class="driver-map-card">
+    <div class="driver-map-line"><span></span><i></i><span></span></div>
+    <div class="driver-map-copy"><strong>Current trip</strong><p>{{ booking.pieces }} pallet(s), {{ booking.totalWeight or booking.weightPerItem }} kg, {{ booking.commodity }}</p></div>
+  </section>
+
+  <section class="driver-card-stack">
+    <article class="driver-detail-card"><span>Pickup</span><strong>{{ booking.collectionAddress or booking.collectionCity }}</strong><p>{{ booking.collectionContact }} {{ booking.collectionPhone }}</p><a class="driver-secondary" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination={{ (booking.collectionAddress or booking.collectionCity)|urlencode }}">Navigate to pickup</a></article>
+    <article class="driver-detail-card"><span>Drop-off</span><strong>{{ booking.deliveryAddress or booking.deliveryCity }}</strong><p>{{ booking.deliveryContact }} {{ booking.deliveryPhone }}</p><a class="driver-secondary" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination={{ (booking.deliveryAddress or booking.deliveryCity)|urlencode }}">Navigate to delivery</a></article>
+  </section>
+
+  <section class="driver-actions">
+    {% if booking.chainStatus == 'Reserved' %}
+      <div class="driver-empty"><strong>Upcoming trip reserved</strong><p>This trip activates after {{ booking.previousBookingRef or 'your current trip' }} is delivered.</p></div>
+    {% elif booking.status in ['Driver Assigned','Ready for Collection'] %}
+      <form method="post" action="{{ url_for('driver.app_start_job', ref=booking.ref) }}"><button class="driver-primary" type="submit">Start Job &amp; GPS</button></form>
+    {% elif booking.status == 'Navigating to Collection' %}
+      <button class="driver-primary" type="button" onclick="openScanner('collection')">Scan Collection QR</button>
+      <form id="collection-form" method="post" enctype="multipart/form-data" action="{{ url_for('driver.app_collect', ref=booking.ref) }}" class="driver-pod-form" hidden>
+        <input type="hidden" name="qr_token" id="collection-token">
+        <div class="scan-success">Collection QR verified. Complete the pickup evidence.</div>
+        <label>Cargo count<input name="cargo_count" type="number" min="1" value="{{ booking.pieces or 1 }}" required></label>
+        <label>Cargo condition<select name="cargo_condition"><option>Good</option><option>Damaged</option><option>Short</option><option>Rejected</option></select></label>
+        <label>Evidence method<select name="evidence_method" required><option value="Photo">Photo of signed waybill</option><option value="Digital Signature">Digital signature upload</option><option value="Both">Both</option></select></label>
+        <label>Customer signatory<input name="signatory_name" placeholder="Collection representative"></label>
+        <label>Loading photo<input type="file" name="loading_photo" accept="image/*,.pdf" capture="environment"></label>
+        <label>Signed paper waybill<input type="file" name="waybill_photo" accept="image/*,.pdf" capture="environment"></label>
+        <label>Customer signature file<input type="file" name="customer_signature" accept="image/*,.pdf"></label>
+        <label>Driver signature file<input type="file" name="driver_signature" accept="image/*,.pdf"></label>
+        <label>Collection notes<input name="collection_notes" placeholder="Cargo condition or exceptions"></label>
+        <button class="driver-primary" type="submit">Confirm Collection</button>
+      </form>
+    {% elif booking.status == 'Collected' %}
+      <form method="post" action="{{ url_for('driver.app_start_transit', ref=booking.ref) }}"><button class="driver-primary" type="submit">Start Delivery Trip</button></form>
+    {% elif booking.status in ['In Transit','Approaching Destination'] %}
+      <button class="driver-primary" type="button" onclick="openScanner('delivery')">Scan Delivery QR</button>
+      <form id="delivery-form" method="post" enctype="multipart/form-data" action="{{ url_for('driver.app_deliver', ref=booking.ref) }}" class="driver-pod-form" hidden>
+        <input type="hidden" name="delivery_qr_token" id="delivery-token">
+        <div class="scan-success">Delivery QR verified. Capture proof of delivery.</div>
+        <label>Receiver name<input name="pod_recipient_name" required placeholder="Person receiving goods"></label>
+        <label>Delivery note<input name="pod_note" placeholder="Received in good order"></label>
+        <label>Main POD photo / signed document<input type="file" name="pod_photo" accept="image/*,.pdf" capture="environment" required></label>
+        <label>Additional documents<input type="file" name="pod_documents" accept="image/*,.pdf" multiple></label>
+        <label>Receiver signature / signed slip<input type="file" name="receiver_signature" accept="image/*,.pdf" required></label>
+        <label>Driver signature<input type="file" name="driver_signature" accept="image/*,.pdf" required></label>
+        <input type="hidden" name="delivery_lat" id="delivery_lat"><input type="hidden" name="delivery_lng" id="delivery_lng">
+        <button class="driver-secondary" type="button" onclick="captureDeliveryGps(this)">Capture delivery GPS</button>
+        <button class="driver-primary" type="submit">Complete Delivery &amp; POD</button>
+      </form>
+    {% else %}<div class="driver-empty">This job is {{ booking.status }}.</div>{% endif %}
+  </section>
+
+  <section class="driver-install-card"><strong>Live GPS demo</strong><p>Send your phone location to FreightFlow tracking.</p><button class="driver-secondary" data-gps-ref="{{ booking.ref }}" type="button">Share current location</button><p id="driver-gps-status" class="driver-gps-status"></p></section>
+</div>
+
+<div id="qr-modal" class="qr-scan-modal" hidden>
+  <div class="qr-scan-sheet">
+    <div class="qr-scan-head"><div><strong id="scan-title">Scan QR</strong><p>Point the camera at the printed waybill QR.</p></div><button type="button" onclick="closeScanner()">Close</button></div>
+    <div id="qr-reader"></div>
+    <div class="qr-manual"><label>Camera not available? Enter token manually<input id="manual-token" autocomplete="off" placeholder="Paste QR token"></label><button class="driver-secondary" type="button" onclick="useManualToken()">Use token</button></div>
+    <p id="scan-error" class="driver-gps-status"></p>
+  </div>
+</div>
+<script>
+let scanner=null, scanMode=null;
+function cleanToken(value){
+  value=(value||'').trim();
+  try { const u=new URL(value); const parts=u.pathname.split('/').filter(Boolean); return parts[parts.length-1]||value; } catch(e) { return value; }
+}
+async function openScanner(mode){
+  scanMode=mode; document.getElementById('scan-title').textContent=mode==='collection'?'Scan Collection QR':'Scan Delivery QR';
+  document.getElementById('qr-modal').hidden=false; document.getElementById('scan-error').textContent='';
+  if(typeof Html5Qrcode==='undefined'){document.getElementById('scan-error').textContent='Camera scanner could not load. Use manual token entry below.';return;}
+  scanner=new Html5Qrcode('qr-reader');
+  try { await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:240}},onScanSuccess,()=>{}); }
+  catch(e){document.getElementById('scan-error').textContent='Camera access failed. Allow camera permission or use manual entry.';}
+}
+async function closeScanner(){ if(scanner){try{await scanner.stop();await scanner.clear();}catch(e){} scanner=null;} document.getElementById('qr-modal').hidden=true; }
+function onScanSuccess(decoded){acceptToken(cleanToken(decoded));}
+function useManualToken(){const v=cleanToken(document.getElementById('manual-token').value); if(!v){document.getElementById('scan-error').textContent='Enter a token first.';return;} acceptToken(v);}
+async function acceptToken(token){
+  const input=document.getElementById(scanMode==='collection'?'collection-token':'delivery-token');
+  const form=document.getElementById(scanMode==='collection'?'collection-form':'delivery-form');
+  input.value=token; form.hidden=false; await closeScanner(); form.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function captureDeliveryGps(btn){if(!navigator.geolocation){btn.textContent='GPS unavailable';return;} navigator.geolocation.getCurrentPosition(p=>{document.getElementById('delivery_lat').value=p.coords.latitude;document.getElementById('delivery_lng').value=p.coords.longitude;btn.textContent='GPS captured';},()=>btn.textContent='GPS permission blocked',{enableHighAccuracy:true,timeout:15000});}
+</script>
+<script src="{{ url_for('static', filename='driver/driver-pwa.js') }}"></script>
+{% endblock %}

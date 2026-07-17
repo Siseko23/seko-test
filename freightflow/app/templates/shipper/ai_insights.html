@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Intelligence</p>
+      <h1>AI AI Logistics Insights</h1>
+      <p class="topbar-copy">FreightFlow AI analyses your booking history, spend patterns, and supplier performance to surface actionable intelligence.</p>
+    </div>
+    <div class="button-row">
+      <a href="{{ url_for('shipper.health_score') }}" class="ghost-button">Chart Health Score</a>
+      <a href="{{ url_for('shipper.opportunities') }}" class="primary-button">Tip Opportunities</a>
+    </div>
+  </div>
+
+  <!-- Stats banner -->
+  <div class="stats-banner">
+    <div>
+      <p class="eyebrow">Spend change</p>
+      <strong>
+        {% if pct_change > 0 %}up{% else %}down{% endif %} {{ pct_change | abs }}%
+      </strong>
+      <p class="small-note">Month-on-month</p>
+    </div>
+    <div>
+      <p class="eyebrow">Insights generated</p>
+      <strong>{{ insights | length }}</strong>
+      <p class="small-note">This analysis</p>
+    </div>
+    <div>
+      <p class="eyebrow">Savings identified</p>
+      <strong>R 28 800</strong>
+      <p class="small-note">Annual opportunity</p>
+    </div>
+    <div>
+      <p class="eyebrow">Last updated</p>
+      <strong>Today 06:00</strong>
+      <p class="small-note">Auto-refreshes daily</p>
+    </div>
+  </div>
+
+  <!-- Insights list -->
+  <div>
+    <h2>Your insights</h2>
+    <div class="stack">
+      {% for ins in insights %}
+      <div class="insight-card {{ ins.impact }}">
+        <span class="insight-icon-lg">{{ ins.icon }}</span>
+        <div>
+          <span class="insight-type-chip chip-{{ ins.type }}">{{ ins.type | title }}</span>
+          <h3>{{ ins.title }}</h3>
+          <p>{{ ins.detail }}</p>
+          {% if ins.impact == "positive" %}
+          <div class="impact-bar"><div></div></div>
+          {% elif ins.impact == "negative" %}
+          <div class="impact-bar"><div></div></div>
+          {% endif %}
+        </div>
+        <div>
+          {% if ins.impact == "positive" %}
+          <span>up</span>
+          {% elif ins.impact == "negative" %}
+          <span>down</span>
+          {% else %}
+          <span>-></span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Quick links -->
+  <div class="stats-grid">
+    <a href="{{ url_for('shipper.health_score') }}" class="stat-card">
+      <p class="stat-label">Chart Health Score</p>
+      <strong>87 / 100</strong>
+      <p class="small-note">View your logistics score</p>
+    </a>
+    <a href="{{ url_for('shipper.opportunities') }}" class="stat-card">
+      <p class="stat-label">Tip Opportunities</p>
+      <strong>3 found</strong>
+      <p class="small-note">R28,800 in savings</p>
+    </a>
+    <a href="{{ url_for('shipper.risk') }}" class="stat-card">
+      <p class="stat-label">Warning Risk Tracker</p>
+      <strong>1 High Risk</strong>
+      <p class="small-note">Active booking risk</p>
+    </a>
+    <a href="{{ url_for('shipper.ai_assistant') }}" class="stat-card">
+      <p class="stat-label">AI AI Assistant</p>
+      <strong>Ask anything</strong>
+      <p class="small-note">Chat with FreightFlow AI</p>
+    </a>
+  </div>
+</div>
+{% endblock %}

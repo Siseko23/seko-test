@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Reports</p>
+      <h1>{{ report.id }}</h1>
+      <p class="topbar-copy">{{ report.category }} - Booking {{ report.bookingRef }}</p>
+    </div>
+    <span class="pill {% if report.status=='Resolved' %}badge{% endif %}"
+     >
+      {{ report.status }}
+    </span>
+  </div>
+
+  <div class="grid two-up">
+    <section class="panel">
+      <div class="panel-head"><h2>Support thread</h2><p>All communication goes through FreightFlow. Supplier and driver contact details are never shared.</p></div>
+
+      <div id="thread">
+        {% for msg in report.thread %}
+        <div>
+          <div>
+            {% if msg.sender != 'shipper' %}
+            <p>
+              {% if msg.sender=='support' %}Shield FreightFlow Support{% else %}List System{% endif %}
+            </p>
+            {% endif %}
+            {{ msg.text }}
+            {% if msg.attachment %}<p>Attachment {{ msg.attachment }}</p>{% endif %}
+          </div>
+          <p>{{ msg.time }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if report.status != 'Resolved' %}
+      <form method="POST" action="{{ url_for('shipper.complaint_reply', ref=report.id) }}" enctype="multipart/form-data">
+        <div>
+          <textarea name="message" rows="2" placeholder="Add more information or ask a question..." required></textarea>
+          <div>
+            <label title="Attach file">
+              Attachment<input type="file" name="attachment" accept=".pdf,.jpg,.png" onchange="document.getElementById('fn').textContent=this.files[0]?.name||''"/>
+            </label>
+            <button type="submit" class="primary-button">Send</button>
+          </div>
+        </div>
+        <p id="fn"></p>
+      </form>
+      {% else %}
+      <div>
+        <p>OK This report has been resolved</p>
+        <p class="muted">Resolved on {{ report.resolvedAt }}</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Report summary</h2></div>
+        <div class="stack">
+          <div class="summary-row"><span>Case ID</span><strong>{{ report.id }}</strong></div>
+          <div class="summary-row"><span>Booking ref</span><strong>{{ report.bookingRef }}</strong></div>
+          <div class="summary-row"><span>Category</span><strong>{{ report.category }}</strong></div>
+          <div class="summary-row"><span>Priority</span>
+            <strong>
+              {{ report.priority }}
+            </strong>
+          </div>
+          <div class="summary-row"><span>Opened</span><strong>{{ report.createdAt }}</strong></div>
+          <div class="summary-row"><span>Assigned agent</span><strong>{{ report.assignedAgent or 'Awaiting assignment' }}</strong></div>
+          <div class="summary-row"><span>Status</span><strong>{{ report.status }}</strong></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Booking details</h2></div>
+        {% set b = booking %}
+        {% if b %}
+        <div class="stack">
+          <div class="summary-row"><span>Route</span><strong>{{ b.route }}</strong></div>
+          <div class="summary-row"><span>Operations</span><strong>{{ b.supplier }}</strong></div>
+          <div class="summary-row"><span>Status</span><strong>{{ b.status }}</strong></div>
+          <div class="summary-row"><span>Value</span><strong>{{ zar(b.value) }}</strong></div>
+        </div>
+        {% endif %}
+        <div>
+          <p>Lock Supplier and driver contact details are not visible to shippers. All communication is handled by FreightFlow support.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const t = document.getElementById('thread');
+if (t) t.scrollTop = t.scrollHeight;
+</script>
+{% endblock %}

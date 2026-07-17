@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace - Compliance</p>
+      <h1>Compliance documents</h1>
+      <p class="topbar-copy">Keep insurance, roadworthy, and operator documents current. Expired documents may pause new bookings.</p>
+    </div>
+  </div>
+
+  {% if requests %}
+  <div>
+    <p>Documents requested by FreightFlow</p>
+    {% for req in requests %}
+    <p>{{ req.doc_type }} - due {{ req.deadline.strftime('%d %b %Y') if req.deadline else '-' }}
+      {% if req.status == 'Overdue' %}<strong>(OVERDUE)</strong>{% endif %}
+    </p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="grid two-up">
+    <section class="panel">
+      <div class="panel-head"><h2>Upload document</h2></div>
+      <form method="POST" action="{{ url_for('supplier.upload_document') }}" enctype="multipart/form-data">
+        <div class="form-grid">
+          <label class="form-span">Document type
+            <select name="name" required>
+              <option value="">Select...</option>
+              <option>Insurance certificate</option>
+              <option>Roadworthy certificate</option>
+              <option>Operator permit</option>
+            </select>
+          </label>
+          <label class="form-span">File
+            <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+          </label>
+        </div>
+        <button type="submit" class="primary-button wide-button">Upload</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Your documents</h2></div>
+      <div class="table-like">
+        {% for d in documents %}
+        <div class="table-row">
+          <div>
+            <strong>{{ d.name }}</strong>
+            <p class="muted">
+              {% if d.expiry_date %}Expires {{ d.expiry_date.strftime('%d %b %Y') }}{% else %}Uploaded {{ d.uploaded_at.strftime('%d %b %Y') if d.uploaded_at else '-' }}{% endif %}
+            </p>
+            {% if d.rejection_reason and d.status == 'Awaiting re-upload' %}
+            <p>{{ d.rejection_reason }}</p>
+            {% endif %}
+          </div>
+          <div>
+            <a href="{{ url_for('supplier.download_document', doc_id=d.id) }}" class="ghost-button">View</a>
+            <span class="pill">
+              {{ d.status }}
+            </span>
+          </div>
+        </div>
+        {% else %}
+        <p class="muted">No documents uploaded yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

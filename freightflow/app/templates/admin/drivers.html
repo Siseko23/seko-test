@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar"><div><p class="eyebrow">Admin portal</p><h1>All drivers</h1><p class="topbar-copy">Platform-wide driver registry. Verify licenses, check compliance, and monitor driver ratings.</p></div></div>
+
+  <div class="stats-grid">
+    <article class="stat-card"><p class="stat-label">Total drivers</p><strong>{{ drivers|length }}</strong><p class="muted">Registered on platform</p></article>
+    <article class="stat-card"><p class="stat-label">Active</p><strong>{{ drivers | selectattr('status','equalto','Active') | list | length }}</strong><p class="muted">Cleared for assignments</p></article>
+    <article class="stat-card"><p class="stat-label">License expiring</p><strong>{{ drivers | selectattr('status','equalto','License Expiring') | list | length }}</strong><p class="muted">Action required</p></article>
+    <article class="stat-card"><p class="stat-label">Avg. driver rating</p><strong>{{ "%.1f"|format((drivers | sum(attribute='rating')) / drivers|length) }}/5</strong><p class="muted">Across all active drivers</p></article>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Driver registry</h2></div>
+    <div class="table-like">
+      {% for d in drivers %}
+      {% set sup = suppliers | selectattr('id','equalto',d.supplierId) | first | default(None) %}
+      <div class="table-row">
+        <div>
+          <div>
+            {{ d.name.split()[0][0] }}{{ d.name.split()[-1][0] }}
+          </div>
+          <div>
+            <strong>{{ d.name }}</strong>
+            <p class="muted">{{ d.supplierName }} - {{ d.vehicleReg }}</p>
+          </div>
+        </div>
+        <div>
+          <p>{{ d.licenseType }}</p>
+          <p>Exp. {{ d.licenseExpiry }}</p>
+        </div>
+        <div>
+          <p>{{ d.totalDeliveries }} deliveries</p>
+          <p class="muted">{{ d.onTimeRate }}% on-time</p>
+        </div>
+        <div>
+          <strong>{{ d.rating }}/5</strong>
+          <p class="muted">rating</p>
+        </div>
+        <span>{{ d.status }}</span>
+        <div>
+          <a class="ghost-button" href="{{ url_for('admin.driver_review', driver_id=d.id) }}">Review</a>
+          {% if d.status == 'License Expiring' %}
+          <form method="POST" action="{{ url_for('admin.driver_flag', driver_id=d.id) }}"><button class="ghost-button" type="submit">Flag</button></form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

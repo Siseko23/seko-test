@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - <a href="{{ url_for('admin.shipping_agents') }}">Shipping agents</a> - Add new</p>
+      <h1>Register shipping agent</h1>
+      <p class="topbar-copy">Add a new shipping agent company to the platform. They will start as "Pending approval" until you activate them.</p>
+    </div>
+  </div>
+
+  <div>
+    <form method="POST" action="{{ url_for('admin.shipping_agent_add') }}">
+      <section class="panel">
+        <div class="panel-head"><h2>Company information</h2></div>
+        <div class="stack">
+          <div>
+            <label class="field-label">Company name *</label>
+            <input type="text" name="company" required placeholder="e.g. Cape Sea Freight (Pty) Ltd"
+             >
+          </div>
+          <div>
+            <div>
+              <label class="field-label">Contact person *</label>
+              <input type="text" name="contactName" required placeholder="Full name"
+               >
+            </div>
+            <div>
+              <label class="field-label">City *</label>
+              <select name="city" required>
+                <option value="">Select city</option>
+                <option>Cape Town</option>
+                <option>Durban</option>
+                <option>Johannesburg</option>
+                <option>Gqeberha</option>
+                <option>East London</option>
+                <option>Richards Bay</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div>
+              <label class="field-label">Email address *</label>
+              <input type="email" name="email" required placeholder="contact@company.co.za"
+               >
+            </div>
+            <div>
+              <label class="field-label">Phone number *</label>
+              <input type="text" name="phone" required placeholder="+27 xx xxx xxxx"
+               >
+            </div>
+          </div>
+          <div>
+            <label class="field-label">VAT number (optional)</label>
+            <input type="text" name="vatNo" placeholder="e.g. 4820193745"
+             >
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Services offered</h2><p>Select all that apply</p></div>
+        <div>
+          {% for svc in ['FCL','LCL','Groupage','Airfreight','Courier','Break Bulk','Road Freight','Rail Freight'] %}
+          <label>
+            <input type="checkbox" name="services" value="{{ svc }}">
+            {{ svc }}
+          </label>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div>
+        <a href="{{ url_for('admin.shipping_agents') }}" class="primary-button">Cancel</a>
+        <button type="submit" class="primary-button">Register agent →</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

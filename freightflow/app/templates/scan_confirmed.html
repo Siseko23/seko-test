@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FreightFlow Nexus - {{ 'Collection' if event=='collect' else 'Delivery' }} Confirmed</title>
+  
+  
+  
+
+  
+  
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=5"></head>
+<body>
+  <div class="card">
+    {% if event == 'collect' %}
+    <div class="check collect"></div>
+    <h1>Collection confirmed</h1>
+    <p>Cargo has been scanned out and is now <strong>In Transit</strong>.</p>
+    <div class="ref">{{ ref }}</div>
+    <div class="ts">{{ timestamp }}</div>
+    <div class="next-step collect">
+      OK Shipper notified by email and SMS<br>
+      OK Booking status updated to <strong>In Transit</strong><br>
+      OK Timestamp recorded for performance scoring<br><br>
+      <strong>Next:</strong> Scan again at the delivery address to confirm delivery.
+    </div>
+    {% else %}
+    <div class="check deliver">Cargo</div>
+    <h1>Delivery confirmed</h1>
+    <p>Cargo has been scanned in. Booking is now <strong>Delivered</strong>.</p>
+    <div class="ref">{{ ref }}</div>
+    <div class="ts">{{ timestamp }}</div>
+    <div class="next-step deliver">
+      OK Shipper and admin notified<br>
+      OK Booking status updated to <strong>Delivered</strong><br>
+      OK Supplier performance score automatically updated<br>
+      OK Tax invoice generated and sent to shipper
+    </div>
+    {% endif %}
+
+    <div class="brand">
+      <div class="brand-mark">FF</div>
+      FreightFlow Nexus
+    </div>
+  </div>
+</body>
+</html>

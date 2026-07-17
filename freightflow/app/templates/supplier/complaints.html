@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace</p>
+      <h1>Complaints</h1>
+      <p class="topbar-copy">These complaints have been reviewed by the FreightFlow admin team and forwarded to you for a response. Please respond within 4 hours.</p>
+    </div>
+  </div>
+
+  <div>
+    <span>List</span>
+    <div>
+      <strong>Admin-reviewed complaints</strong>
+      <p class="muted">Complaints are only visible to you after FreightFlow admin has reviewed and approved escalation. Respond professionally and provide any supporting documentation.</p>
+    </div>
+  </div>
+
+  <div class="table-like">
+    {% for c in complaints %}
+    <div class="table-row">
+      <div>
+        <strong>{{ c.ref }}</strong>
+        <p class="muted">{{ c.category }}</p>
+        {% if c.booking %}<p>Booking: {{ c.booking.ref }}</p>{% endif %}
+      </div>
+      <div>
+        <p>{{ c.description[:90] }}{% if c.description|length > 90 %}...{% endif %}</p>
+        <p class="muted">
+          Forwarded: {{ c.forwarded_at.strftime('%d %b %Y, %H:%M') if c.forwarded_at else '-' }}
+        </p>
+        {% if c.status == 'Forwarded to Supplier' %}
+        <p>Time Response required within 4 hours</p>
+        {% endif %}
+      </div>
+      <div>
+        <span>
+          {{ c.status }}
+        </span>
+        {% if c.priority == 'Critical' %}
+        <span> Critical</span>
+        {% elif c.priority == 'Urgent' %}
+        <span> Urgent</span>
+        {% endif %}
+        <a href="{{ url_for('supplier.complaint_detail', ref=c.ref) }}" class="ghost-button">
+          {% if c.status == 'Forwarded to Supplier' %}Respond →{% else %}View →{% endif %}
+        </a>
+      </div>
+    </div>
+    {% else %}
+    <div>
+      <p>OK</p>
+      <p class="muted">No complaints have been forwarded to you.</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

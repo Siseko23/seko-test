@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Shipper dashboard</p>
+      <h1>Spend Analytics</h1>
+      <p class="topbar-copy">Your freight performance - board-ready</p>
+    </div>
+    <a href="{{ url_for('shipper.analytics_export') }}" class="ghost-button">Download Export CSV</a>
+  </div>
+
+  {# -- KPI ROW -- #}
+  <div>
+
+    <div class="panel">
+      <div>{{ zar(total_spend) }}</div>
+      <div>Total freight spend</div>
+    </div>
+
+    <div class="panel">
+      <div>{{ zar(total_savings) }}</div>
+      <div>Saved vs broker rates</div>
+      <div>Broker equiv: <span>{{ zar(broker_equiv) }}</span></div>
+    </div>
+
+    <div class="panel">
+      <div>{{ total_bookings }}</div>
+      <div>Delivered loads</div>
+      {% if pending_count %}<div>{{ pending_count }} in progress</div>{% endif %}
+    </div>
+
+    <div class="panel">
+      <div>{{ on_time_rate }}%</div>
+      <div>On-time delivery</div>
+    </div>
+
+    <div class="panel">
+      <div>R{{ "%.2f"|format(avg_cpk) }}</div>
+      <div>Avg cost/km</div>
+    </div>
+
+    <div class="panel">
+      <div>{{ git_rate }}%</div>
+      <div>GIT insured</div>
+      {% if git_rate < 80 %}<a href="{{ url_for('shipper.git_insurance') if false else url_for('shipper.risk') }}">Improve coverage →</a>{% endif %}
+    </div>
+
+    {% if fragile_count %}
+    <div class="panel">
+      <div>{{ fragile_count }}</div>
+      <div> Fragile loads</div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  {# -- BROKER SAVINGS CALLOUT -- #}
+  {% if total_savings > 0 %}
+  <div>
+    <span>Money</span>
+    <div>
+      <p>You've saved {{ zar(total_savings) }} vs traditional brokers</p>
+      <p>Traditional brokers charge 15-20% margins. FreightFlow charges 8-10%. Across {{ total_bookings }} delivered loads, that's real money back in your business.</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid two-up">
+
+    {# -- MONTHLY SPEND CHART -- #}
+    <section class="panel">
+      <div class="panel-head"><h2>Monthly freight spend</h2><p>Last 6 months - FFN price vs broker equivalent</p></div>
+      {% if monthly_labels %}
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>FFN spend</th>
+              <th>Broker equiv.</th>
+              <th>Saved</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for i in range(monthly_labels|length) %}
+            <tr>
+              <td>{{ monthly_labels[i] }}</td>
+              <td>{{ zar(monthly_values[i]) }}</td>
+              <td>{{ zar(monthly_values[i] * 1.175) }}</td>
+              <td>{{ zar(monthly_savings[i]) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No delivered bookings yet.</p>
+      {% endif %}
+    </section>
+
+    {# -- TOP ROUTES -- #}
+    <section class="panel">
+      <div class="panel-head"><h2>Top routes by spend</h2></div>
+      {% if top_routes %}
+      {% set max_val = top_routes[0][1] %}
+      {% for route, val in top_routes %}
+      <div>
+        <div>
+          <span>{{ route or 'Unknown' }}</span>
+          <span>{{ zar(val) }}</span>
+        </div>
+        <div>
+          <div></div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="muted">No route data yet.</p>
+      {% endif %}
+    </section>
+
+    {# -- TOP SUPPLIERS -- #}
+    <section class="panel">
+      <div class="panel-head"><h2>Supplier spend breakdown</h2></div>
+      {% if top_suppliers_list %}
+      <table>
+        <thead>
+          <tr>
+            <th>Operations</th>
+            <th>Spend</th>
+            <th>Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sname, val in top_suppliers_list %}
+          <tr>
+            <td>{{ sname }}</td>
+            <td>{{ zar(val) }}</td>
+            <td>{{ pct(val / total_spend * 100) if total_spend else '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">No supplier data yet.</p>
+      {% endif %}
+    </section>
+
+    {# -- PLATFORM HEALTH CARD (board-ready) -- #}
+    <section class="panel">
+      <div class="panel-head"><h2>Company Platform health card</h2><p>Board summary - {{ "now"|default("June 2026") }}</p></div>
+      <div>
+        <div>
+          <span class="muted">Total freight managed</span><strong>{{ zar(total_spend) }}</strong>
+        </div>
+        <div>
+          <span class="muted">Broker cost avoidance</span><strong>{{ zar(total_savings) }}</strong>
+        </div>
+        <div>
+          <span class="muted">Loads delivered</span><strong>{{ total_bookings }}</strong>
+        </div>
+        <div>
+          <span class="muted">On-time delivery</span>
+          <strong>{{ on_time_rate }}%</strong>
+        </div>
+        <div>
+          <span class="muted">GIT insurance coverage</span>
+          <strong>{{ git_rate }}%</strong>
+        </div>
+        <div>
+          <span class="muted">Avg cost per km</span><strong>R{{ "%.2f"|format(avg_cpk) }}</strong>
+        </div>
+      </div>
+      <button onclick="window.print()" class="ghost-button wide-button">Print Print board summary</button>
+    </section>
+
+  </div>
+
+  {# -- RECENT BOOKINGS TABLE -- #}
+  <section class="panel">
+    <div class="panel-head"><h2>Delivered bookings</h2><p>{{ total_bookings }} total</p></div>
+    {% if bookings %}
+    <div>
+      <table>
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Route</th>
+            <th>Operations</th>
+            <th>Cost</th>
+            <th>Saved</th>
+            <th>GIT</th>
+            <th>Delivered</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+          <tr>
+            <td><a href="{{ url_for('shipper.booking_detail', ref=b.ref) }}">{{ b.ref }}</a>{% if b.isFragile %} {% endif %}</td>
+            <td>{{ b.route }}</td>
+            <td>{{ b.supplier }}</td>
+            <td>{{ zar(b.value) }}</td>
+            <td>{{ zar(b.value * 0.175) }}</td>
+            <td>{{ 'Shield' if b.hasGIT else '-' }}</td>
+            <td>{{ b.deliveredAt or b.createdAt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div>
+      <p>Cargo</p>
+      <p>No delivered bookings yet.</p>
+      <a href="{{ url_for('shipper.new_booking') }}" class="primary-button">Create your first booking</a>
+    </div>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

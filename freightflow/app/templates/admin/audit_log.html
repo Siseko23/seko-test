@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin portal</p>
+      <h1>Audit log</h1>
+      <p class="topbar-copy">Recent platform events, user actions and system lifecycle changes.</p>
+    </div>
+  </div>
+  <section class="panel">
+    <div class="table-like">
+      {% for log in logs %}
+      <div class="table-row">
+        <div><strong>{{ log.created_at.strftime('%d %b %Y %H:%M') if log.created_at else '-' }}</strong></div>
+        <div><span class="pill">{{ log.action or 'Action' }}</span></div>
+        <div>
+          <p><strong>{{ log.entity_type or 'Entity' }}</strong> {{ log.entity_id or '' }}</p>
+          <p class="muted">{{ log.details or 'No details captured.' }}</p>
+        </div>
+        <div class="muted">{{ log.user.full_name if log.user else 'System' }}</div>
+      </div>
+      {% else %}
+      <div class="empty-card"><p class="muted">No audit events found yet.</p></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

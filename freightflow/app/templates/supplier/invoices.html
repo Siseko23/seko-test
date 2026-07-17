@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar"><div><p class="eyebrow">Finance & payouts</p><h1>Invoice claims</h1><p class="topbar-copy">Every completed job is linked to its PO. Upload your supplier invoice here to send the full evidence package to admin for review and payout.</p></div><a class="ghost-button" href="{{ url_for('supplier.purchase_orders') }}">View all purchase orders</a></div>
+  <div class="toggle-row"><button class="nav-chip active" onclick="filterInv('all',this)">All</button><button class="nav-chip" onclick="filterInv('Invoice Pending',this)">Ready to claim</button><button class="nav-chip" onclick="filterInv('Invoice Received',this)">Under review</button><button class="nav-chip" onclick="filterInv('Paid',this)">Paid</button></div>
+  <section class="panel"><div class="table-like" id="inv-list">
+  {% for b in completed_bookings %}
+    <div class="table-row inv-item" data-status="{{ b.payout_status or 'Invoice Pending' }}">
+      <div><span class="muted">Purchase order</span><strong>{{ b.po_number }}</strong><p class="muted">Booking {{ b.ref }}</p></div>
+      <div><strong>{{ b.route }}</strong><p class="muted">{{ b.shipper }} · completed {{ b.deliveredAt or b.createdAt }}</p></div>
+      <div><span class="muted">Expected payout</span><strong>{{ zar((b.value * (1 - platform_fee_pct/100))|int) }}</strong><span class="pill">{{ b.payout_status or 'Invoice Pending' }}</span></div>
+      <div>
+        {% if b.po_id %}<a href="{{ url_for('supplier.purchase_order_detail', po_id=b.po_id) }}" class="primary-button">{{ 'View submission' if b.invoice_filename else 'Upload invoice & claim payout' }}</a>{% endif %}
+        <a href="{{ url_for('supplier.booking_documents', ref=b.ref) }}" class="ghost-button">Supporting documents</a>
+      </div>
+    </div>
+  {% else %}<div class="empty-card"><p class="muted">No completed jobs are ready for invoice claims.</p></div>{% endfor %}
+  </div></section>
+</div>
+{% endblock %}
+{% block scripts %}<script>function filterInv(status,btn){document.querySelectorAll('.nav-chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');document.querySelectorAll('.inv-item').forEach(r=>r.style.display=(status==='all'||r.dataset.status===status)?'':'none');}</script>{% endblock %}

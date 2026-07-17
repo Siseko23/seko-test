@@ -1,0 +1,41 @@
+{% extends 'tms/base.html' %}
+{% block title %}Dispatch — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div><p class="eyebrow">Operations Command</p><h1>Dispatch</h1><p class="lede">Paid and approved-credit jobs waiting for Operations acceptance, followed by all assigned and active trips.</p></div>
+  <a class="ghost-button" href="{{ url_for('tms.control_tower') }}">Control Tower</a>
+</section>
+
+<div class="metric-grid four-up">
+  <article><span>Awaiting review</span><strong>{{ review_rows|length }}</strong><small>Paid jobs ready for action</small></article>
+  <article><span>Assigned / active</span><strong>{{ assigned_jobs|length }}</strong><small>Current dispatch workload</small></article>
+  <article><span>Ready candidates</span><strong>{{ review_rows|selectattr('top')|list|length }}</strong><small>Jobs with a recommended combination</small></article>
+  <article><span>Needs attention</span><strong>{{ review_rows|rejectattr('top')|list|length }}</strong><small>No compatible combination yet</small></article>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><p class="eyebrow">Acceptance Queue</p><h2>Jobs awaiting acceptance and assignment</h2></div></div>
+  <div class="stack-list">
+    {% for row in review_rows %}{% set b=row.booking %}
+    <article class="command-list-item">
+      <div class="command-list-main">
+        <span class="status-badge warning">{{ b.status }}</span>
+        <h3>{{ b.ref }} · {{ b.collection_city or 'Pickup' }} → {{ b.delivery_city or 'Delivery' }}</h3>
+        <p>{{ b.shipper.company_name if b.shipper else 'Customer' }} · {{ b.commodity or 'Cargo' }} · {{ b.total_weight_kg or 0 }} kg</p>
+        {% if row.top %}<p class="success-text">Recommended: {{ row.top.driver.name }} · {{ row.top.vehicle.reg_number }}{% if row.top.trailer %} · {{ row.top.trailer.asset_number }}{% endif %}</p>
+        {% else %}<p class="critical-text">No compatible combination. Open Job Oversight to view rejection reasons.</p>{% endif %}
+      </div>
+      <a class="primary-button" href="{{ url_for('tms.operations_booking', ref=b.ref) }}">Review & Assign</a>
+    </article>
+    {% else %}<div class="empty-card">No paid bookings are waiting for Operations review.</div>{% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><p class="eyebrow">Active Board</p><h2>Assigned and active jobs</h2></div></div>
+  <div class="responsive-table"><table><thead><tr><th>Reference</th><th>Route</th><th>Status</th><th>Driver</th><th>Horse</th><th>Trailer</th><th>Action</th></tr></thead><tbody>
+  {% for b in assigned_jobs %}<tr><td><strong>{{ b.ref }}</strong><small>{{ b.shipper.company_name if b.shipper else 'Customer' }}</small></td><td>{{ b.collection_city }} → {{ b.delivery_city }}</td><td><span class="status-badge info">{{ b.status }}</span></td><td>{{ b.driver.name if b.driver else 'Not assigned' }}</td><td>{{ b.vehicle.reg_number if b.vehicle else '—' }}</td><td>{{ b.fleet_assignment.trailer.asset_number if b.fleet_assignment and b.fleet_assignment.trailer else '—' }}</td><td><a class="ghost-button" href="{{ url_for('tms.operations_booking', ref=b.ref) }}">Open</a></td></tr>
+  {% else %}<tr><td colspan="7">No assigned jobs yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

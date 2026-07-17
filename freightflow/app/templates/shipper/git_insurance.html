@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Booking {{ booking.ref }}</p>
+      <h1>GIT Insurance</h1>
+      <p class="topbar-copy">Goods-in-Transit cover for {{ booking.route }}</p>
+    </div>
+    <a href="{{ url_for('shipper.booking_detail', ref=booking.ref) }}" class="ghost-button">← Back</a>
+  </div>
+
+  {% if existing %}
+  <section class="panel">
+    <div>
+      <div>Shield</div>
+      <div>
+        <p>Insurance Active</p>
+        <p class="muted">Policy {{ existing.policy_ref }}</p>
+      </div>
+      <span>{{ existing.status }}</span>
+    </div>
+    <table>
+      <tr><td>Provider</td><td>{{ existing.provider }}</td></tr>
+      <tr><td>Cover amount</td><td>R{{ "{:,.2f}".format(existing.cover_amount or 0) }}</td></tr>
+      <tr><td>Premium ({{ existing.premium_rate }}%)</td><td>R{{ "{:,.2f}".format(existing.premium_amount or 0) }}</td></tr>
+      <tr><td>Policy ref</td><td>{{ existing.policy_ref }}</td></tr>
+    </table>
+  </section>
+  {% else %}
+  <section class="panel">
+    <div>
+      <span>Shield</span>
+      <div>
+        <p>Why GIT Insurance?</p>
+        <p>South Africa has elevated cargo theft risk. GIT cover protects your full cargo value from theft, damage, and accident - from pickup to delivery. Industry rate: 0.5-1.2% of cargo value.</p>
+      </div>
+    </div>
+
+    <form method="POST">
+      <label>
+        <span>Declared cargo value (ZAR)</span>
+        <div>
+          <span>R</span>
+          <input type="number" name="cargo_value" id="cargoValue" min="1000" step="1000"
+                 placeholder="e.g. 250000"
+                
+                 oninput="calcPremium(this.value)" required>
+        </div>
+      </label>
+
+      <div id="premium-preview">
+        <p>Premium estimate (0.8%)</p>
+        <div>
+          <span class="muted">Cover amount</span><strong id="coverAmt">-</strong>
+        </div>
+        <div>
+          <span class="muted">Premium (0.8% of cover)</span><strong id="premiumAmt">-</strong>
+        </div>
+        <p>Final premium confirmed at issuance. Coverage is effective from booking confirmation to proof of delivery.</p>
+      </div>
+
+      <button type="submit" class="primary-button wide-button">
+        Shield Issue GIT Insurance
+      </button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <p><strong>What's covered:</strong> Theft, hijacking, accidental damage, fire, flooding during transit. Claims handled directly through FreightFlow - no separate insurer contact needed.</p>
+  </section>
+  {% endif %}
+</div>
+
+<script>
+function fmt(n){ return 'R' + parseFloat(n).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function calcPremium(v){
+  var n = parseFloat(v);
+  if(!n || n <= 0){ document.getElementById('premium-preview').style.display='none'; return; }
+  document.getElementById('premium-preview').style.display='block';
+  document.getElementById('coverAmt').textContent   = fmt(n);
+  document.getElementById('premiumAmt').textContent = fmt(n * 0.008);
+}
+</script>
+{% endblock %}

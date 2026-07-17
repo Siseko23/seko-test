@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Container quotes</p>
+      <h1>Container route quotes</h1>
+      <p class="topbar-copy">Review and approve supplier container rates. Approved quotes feed directly into the shipper quoting engine with platform fee added on top.</p>
+    </div>
+    {% if pending %}
+    <span>
+      Pending {{ pending|length }} awaiting approval
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="toggle-row">
+    <button class="nav-chip active" onclick="filterCQ('all',this)">All ({{ quotes|length }})</button>
+    <button class="nav-chip" onclick="filterCQ('Pending approval',this)">Pending approval {{ '(' + pending|length|string + ')' if pending }}</button>
+    <button class="nav-chip" onclick="filterCQ('Active',this)">Active</button>
+    <button class="nav-chip" onclick="filterCQ('Rejected',this)">Rejected</button>
+  </div>
+
+  <section class="panel">
+    <div>
+      <span>Supplier</span><span>Route</span><span>Container</span><span>Supplier rate</span><span>Platform fee</span><span>Shipper price</span><span>Status</span><span>Actions</span>
+    </div>
+    {% for q in quotes %}
+    <div class="cq-row" data-status="{{ q.status }}"
+     >
+
+      <div>
+        <strong>{{ q.supplierName }}</strong>
+        <p class="muted">{{ q.supplierId }} - {{ q.id }}</p>
+        <p class="muted">Submitted {{ q.submittedAt }}</p>
+      </div>
+      <div><strong>{{ q.origin }} → {{ q.destination }}</strong></div>
+      <div>Ship {{ q.containerType }}</div>
+      <div>
+        <strong>{{ zar(q.ratePerContainer) }}</strong>
+        <p class="muted">per container</p>
+      </div>
+      <div>
+        <span>+ {{ zar((q.ratePerContainer * q.platformFeePct / 100)|int) }}</span>
+        <p class="muted">{{ q.platformFeePct }}%</p>
+      </div>
+      <div>
+        <strong>{{ zar(q.shipperPrice) }}</strong>
+        <p class="muted">shipper sees</p>
+      </div>
+      <div>
+        <span>{{ q.status }}</span>
+        {% if q.notes %}<p class="muted">{{ q.notes[:50] }}{% if q.notes|length>50 %}...{% endif %}</p>{% endif %}
+      </div>
+      <div>
+        {% if q.status == 'Pending approval' %}
+        <form method="POST" action="{{ url_for('admin.approve_container_quote', qid=q.id) }}">
+          <button type="submit" class="primary-button">OK Approve</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.reject_container_quote', qid=q.id) }}">
+          <button type="submit">X Reject</button>
+        </form>
+        {% elif q.status == 'Active' %}
+        <span>OK Live on platform</span>
+        <p class="muted">Approved {{ q.approvedAt }}</p>
+        {% else %}
+        <span class="muted">-</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterCQ(val, btn) {
+  document.querySelectorAll('.nav-chip').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.cq-row').forEach(r=>{
+    r.style.display=(val==='all'||r.dataset.status===val)?'':'none';
+  });
+}
+</script>
+{% endblock %}

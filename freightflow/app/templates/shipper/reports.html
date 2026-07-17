@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal</p>
+      <h1>Reports &amp; disputes</h1>
+      <p class="topbar-copy">Report a cargo issue, missing goods, or damage. Our customer support team responds within 2 hours. You will never contact the supplier or driver directly - all communication goes through FreightFlow.</p>
+    </div>
+    <a href="{{ url_for('shipper.complaint_new') }}" class="primary-button">+ New report</a>
+  </div>
+
+  <div>
+    <span>Shield</span>
+    <div>
+      <strong>How FreightFlow protects you</strong>
+      <p class="muted">All disputes are handled by our dedicated support team. You do not have direct access to supplier or driver contact details. FreightFlow acts as the intermediary and escalates to the supplier on your behalf. Critical issues are escalated to the on-call team within 15 minutes.</p>
+    </div>
+  </div>
+
+  <div class="toggle-row">
+    <button class="nav-chip active" onclick="filterReports('all',this)">All ({{ reports|length }})</button>
+    <button class="nav-chip" onclick="filterReports('Open',this)">Open</button>
+    <button class="nav-chip" onclick="filterReports('In Progress',this)">In Progress</button>
+    <button class="nav-chip" onclick="filterReports('Resolved',this)">Resolved</button>
+  </div>
+
+  <div class="table-like" id="reports-list">
+    {% for r in reports %}
+    <div class="table-row report-item" data-status="{{ r.status }}">
+      <div>
+        <strong>{{ r.id }}</strong>
+        <p class="muted">Booking: {{ r.bookingRef }}</p>
+        <p>{{ r.category }}</p>
+      </div>
+      <div>
+        <p>{{ r.description[:80] }}{% if r.description|length > 80 %}...{% endif %}</p>
+        <p class="muted">Opened: {{ r.createdAt }}</p>
+        {% if r.lastUpdate %}
+        <p>Last update: {{ r.lastUpdate }}</p>
+        {% endif %}
+      </div>
+      <div>
+        <span class="pill {% if r.status=='Resolved' %}badge{% elif r.status=='In Progress' %}{% endif %}"
+         >
+          {{ r.status }}
+        </span>
+        {% if r.priority == 'Critical' %}
+        <span> Critical</span>
+        {% endif %}
+        <a href="{{ url_for('shipper.complaints') }}" class="ghost-button">View thread →</a>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-card">
+      <p>OK</p>
+      <p class="muted">No reports yet. If you experience a cargo issue, click "New report" above.</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterReports(status, btn) {
+  document.querySelectorAll('.nav-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.report-item').forEach(r => {
+    r.style.display = (status === 'all' || r.dataset.status === status) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

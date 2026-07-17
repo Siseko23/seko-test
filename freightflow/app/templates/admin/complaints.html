@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Support</p>
+      <h1>Complaints inbox</h1>
+      <p class="topbar-copy">Review each complaint before deciding whether to forward it to the supplier. Suppliers only see complaints you explicitly forward.</p>
+    </div>
+  </div>
+
+  <!-- Status filter tabs -->
+  <div class="toggle-row">
+    <a href="{{ url_for('admin.complaints') }}" class="nav-chip {% if not status_filter %}active{% endif %}">All ({{ complaints|length }})</a>
+    {% for s in status_options %}
+    <a href="{{ url_for('admin.complaints', status=s) }}" class="nav-chip {% if status_filter==s %}active{% endif %}">
+      {{ s }} ({{ counts[s] }})
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Complaint cards -->
+  {% for c in complaints %}
+  <div class="cmp-card {% if c.priority=='Critical' %}critical{% elif c.priority=='Urgent' %}urgent{% endif %}">
+    <div>
+      <div>
+        <div>
+          <strong>{{ c.ref }}</strong>
+          <span class="status-pill">{{ c.status }}</span>
+          {% if c.priority == 'Critical' %}
+          <span class="status-pill"> Critical</span>
+          {% elif c.priority == 'Urgent' %}
+          <span class="status-pill"> Urgent</span>
+          {% endif %}
+        </div>
+        <p>
+          {{ c.category }}
+          {% if c.booking %} - Booking <strong>{{ c.booking.ref }}</strong>{% endif %}
+          {% if c.supplier %} - Supplier: <strong>{{ c.supplier.company_name }}</strong>{% endif %}
+        </p>
+        <p>
+          From: <strong>{{ c.shipper.company_name or c.shipper.user.full_name }}</strong>
+          - Submitted {{ c.created_at.strftime('%d %b %Y, %H:%M') }}
+        </p>
+      </div>
+      <a href="{{ url_for('admin.complaint_detail', ref=c.ref) }}" class="primary-button">Review →</a>
+    </div>
+    <p>
+      {{ c.description[:160] }}{% if c.description|length > 160 %}...{% endif %}
+    </p>
+    {% if c.forwarded_at %}
+    <p>
+       Forwarded to supplier {{ c.forwarded_at.strftime('%d %b at %H:%M') }}
+      {% if c.supplier_responded_at %} - Supplier responded {{ c.supplier_responded_at.strftime('%d %b at %H:%M') }}{% endif %}
+    </p>
+    {% endif %}
+  </div>
+  {% else %}
+  <div>
+    <p>OK</p>
+    <p class="muted">No complaints {% if status_filter %}with status "{{ status_filter }}"{% endif %}.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-space">
+  <div class="grid two-up">
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Sign in</h2>
+        <p>Select your role to access the right portal.</p>
+      </div>
+      <form method="POST" action="{{ url_for('auth.login') }}">
+        <!-- Role selector: visual only; no auto-submit before credentials -->
+        <div class="role-selector">
+          {% for r, label, code in [('shipper','Customer','C'),('supplier','Operations','O'),('driver','Driver','D'),('admin','Admin','A')] %}
+          <label class="role-option">
+            <input type="radio" name="role" value="{{ r }}" {% if loop.first %}checked{% endif %}/>
+            <span class="role-icon">{{ code }}</span>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="form-grid">
+          <label>Email address<input name="email" type="email" placeholder="name@company.co.za" required autofocus/></label>
+          <label>Password<input name="password" type="password" placeholder="--------" required/></label>
+        </div>
+        <div>
+          <button type="submit" class="primary-button">Log in</button>
+          <a href="{{ url_for('auth.register') }}" class="ghost-button">Create account</a>
+          <a href="mailto:support@movement.com?subject=Password reset request" class="muted">Forgot password?</a>
+          {% if config.DEBUG or config.DEMO_MODE %}<a href="{{ url_for('auth.demo_credentials') }}" class="ghost-button">View demo credentials</a>{% endif %}
+        </div>
+        <div class="demo-login-panel">
+          <p class="muted">Demo mode</p>
+          <div>
+            <a class="ghost-button" href="{{ url_for('auth.demo_login', role='shipper') }}">Shipper</a>
+            <a class="ghost-button" href="{{ url_for('auth.demo_login', role='supplier') }}">Supplier</a>
+            <a class="ghost-button" href="{{ url_for('auth.demo_login', role='driver') }}">Driver</a>
+            <a class="ghost-button" href="{{ url_for('auth.demo_login', role='admin') }}">Admin</a>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Access guide</h2>
+        <p>Each role has a dedicated workspace.</p>
+      </div>
+      <div class="stack">
+        {% for title, desc in [
+          ('Customers', 'Book transport, manage payments, track shipments, and download documents.'),
+          ('Operations', 'Review paid bookings, assign resources, manage fleet capacity, and oversee deliveries.'),
+          ('Drivers', 'View assigned bookings, scan cargo, and communicate with your dispatcher.'),
+          ('Admins', 'Approve suppliers, intervene on bookings, manage settings and reports.'),
+        ] %}
+        <article class="inline-card">
+          <strong>{{ title }}</strong>
+          <p class="muted">{{ desc }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.role-option').forEach(label => {
+  const input = label.querySelector('input[type="radio"]');
+  const sync = () => {
+    document.querySelectorAll('.role-option').forEach(x => x.classList.remove('selected'));
+    if (input.checked) label.classList.add('selected');
+  };
+  input.addEventListener('change', sync);
+  label.addEventListener('click', () => { input.checked = true; input.dispatchEvent(new Event('change')); });
+  sync();
+});
+</script>
+
+{% endblock %}

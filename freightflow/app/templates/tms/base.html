@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}FreightFlow Operations{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/aura-command.css') }}?v=7">
+  {% block head %}{% endblock %}
+</head>
+<body class="tms-body">
+<div class="command-layout">
+  <aside class="command-sidebar" id="commandSidebar">
+    <a class="command-brand" href="{{ url_for('public.index') }}">
+      <span class="command-brand-mark">F</span>
+      <span><strong>FreightFlow</strong><small>Operations TMS</small></span>
+    </a>
+    {% if current_user.role=='shipper' %}
+      <p class="command-nav-label">Customer Portal</p>
+      <a href="{{url_for('tms.customer_dashboard')}}"><iconify-icon icon="solar:home-2-linear"></iconify-icon>Dashboard</a>
+      <a href="{{url_for('tms.book_transport')}}"><iconify-icon icon="solar:add-square-linear"></iconify-icon>Book Transport</a>
+      <a href="/customer/bookings"><iconify-icon icon="solar:box-linear"></iconify-icon>My Shipments</a>
+      <a href="{{ url_for('portal_aliases.customer_tracking') }}"><iconify-icon icon="solar:map-point-wave-linear"></iconify-icon>Tracking</a>
+      <a href="/customer/documents"><iconify-icon icon="solar:document-text-linear"></iconify-icon>Documents</a>
+      <a href="/customer/invoices"><iconify-icon icon="solar:bill-list-linear"></iconify-icon>Invoices</a>
+      <a href="{{url_for('tms.credit_application')}}"><iconify-icon icon="solar:wallet-money-linear"></iconify-icon>Credit Account</a>
+      <a href="/customer/complaints"><iconify-icon icon="solar:shield-warning-linear"></iconify-icon>Complaints</a>
+      <a href="/customer/profile"><iconify-icon icon="solar:user-linear"></iconify-icon>Profile</a>
+    {% elif current_user.role=='driver' %}
+      <p class="command-nav-label">Driver Command</p>
+      <a href="{{url_for('tms.driver_jobs')}}"><iconify-icon icon="solar:case-round-linear"></iconify-icon>Assigned Jobs</a>
+      <a href="/driver/app"><iconify-icon icon="solar:smartphone-linear"></iconify-icon>Driver App</a>
+      <a href="{{url_for('tms.driver_documents')}}"><iconify-icon icon="solar:document-text-linear"></iconify-icon>Documents</a>
+      <a href="/driver/profile"><iconify-icon icon="solar:user-linear"></iconify-icon>Profile</a>
+    {% else %}
+      <p class="command-nav-label">Command Centre</p>
+      <a href="{{url_for('tms.control_tower')}}"><iconify-icon icon="solar:widget-5-linear"></iconify-icon>Control Tower</a>
+      <a href="{{url_for('tms.operations_inbox')}}"><iconify-icon icon="solar:inbox-line-linear"></iconify-icon>Operations Inbox</a>
+      <a href="{{url_for('tms.live_map')}}"><iconify-icon icon="solar:map-linear"></iconify-icon>Live Fleet Map</a>
+      <a href="/operations/jobs"><iconify-icon icon="solar:case-round-linear"></iconify-icon>Customer Jobs</a>
+      <a href="/operations/dispatch"><iconify-icon icon="solar:routing-3-linear"></iconify-icon>Dispatch</a>
+      <a href="/operations/capacity"><iconify-icon icon="solar:chart-square-linear"></iconify-icon>Capacity</a>
+      <a href="/operations/route-planner"><iconify-icon icon="solar:route-linear"></iconify-icon>Route Planner</a>
+      <a href="{{ url_for('tms.fleet_timeline') }}"><iconify-icon icon="solar:calendar-linear"></iconify-icon>Fleet Timeline</a>
+      <a href="/operations/return-loads"><iconify-icon icon="solar:refresh-circle-linear"></iconify-icon>Return Loads</a>
+      <p class="command-nav-label">Fleet & Safety</p>
+      <a href="/operations/fleet"><iconify-icon icon="solar:bus-linear"></iconify-icon>Horses</a>
+      <a href="/operations/trailers"><iconify-icon icon="solar:box-minimalistic-linear"></iconify-icon>Trailers</a>
+      <a href="/operations/drivers"><iconify-icon icon="solar:user-id-linear"></iconify-icon>Drivers</a>
+      <a href="/operations/maintenance"><iconify-icon icon="solar:settings-linear"></iconify-icon>Maintenance</a>
+      <a href="/operations/compliance"><iconify-icon icon="solar:shield-check-linear"></iconify-icon>Compliance</a>
+      <p class="command-nav-label">Business</p>
+      <a href="{{url_for('tms.finance_payments')}}"><iconify-icon icon="solar:wallet-check-linear"></iconify-icon>EFT Verification</a>
+      <a href="{{url_for('tms.credit_queue')}}"><iconify-icon icon="solar:card-search-linear"></iconify-icon>Credit Control</a>
+      <a href="/admin/complaints"><iconify-icon icon="solar:shield-warning-linear"></iconify-icon>Complaints</a>
+      <a href="/admin/reports"><iconify-icon icon="solar:chart-2-linear"></iconify-icon>Reports</a>
+    {% endif %}
+    <a class="command-logout" href="/auth/logout"><iconify-icon icon="solar:logout-2-linear"></iconify-icon>Log out</a>
+  </aside>
+  <section class="command-workspace">
+    <header class="command-topbar">
+      <button type="button" class="command-menu" onclick="document.body.classList.toggle('nav-open')">Menu</button>
+      <div><span class="command-system-label">National Operations Network</span></div>
+      <div class="command-user">{{ current_user.full_name or current_user.email }}</div>
+    </header>
+    <main class="command-main">
+      {% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="alert {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}
+      {% block body %}{% endblock %}
+    </main>
+  </section>
+</div>
+{% block scripts %}{% endblock %}
+</body></html>

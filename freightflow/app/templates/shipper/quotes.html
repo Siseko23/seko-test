@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal</p>
+      <h1>AI-matched quotes</h1>
+      <p class="topbar-copy">Kargo AI ranks suppliers using price, reliability, depot proximity, equipment fit, driver/vehicle availability and risk. The best operational match is surfaced first.</p>
+    </div>
+    <div>
+      <a href="{{ url_for('shipper.new_booking') }}" class="ghost-button">← Edit shipment</a>
+    </div>
+  </div>
+
+  <!-- Cargo summary recap -->
+  <div class="inline-card">
+    <div>
+      <p class="eyebrow">Cargo summary</p>
+      <strong>
+        {% if metrics.unitType == 'container' %}
+          {{ metrics.pieces }} x {{ metrics.containerType }} &nbsp;-&nbsp;
+          {{ metrics.cbm }} m3 total &nbsp;-&nbsp; {{ metrics.containerTeu }} TEU &nbsp;-&nbsp;
+          <span>Ship Skeletal trailers only</span>
+        {% else %}
+          {{ metrics.pieces }} {{ 'pallets' if metrics.unitType=='pallets' else 'pieces' }}
+          &nbsp;-&nbsp; {{ metrics.cbm }} m3 &nbsp;-&nbsp; {{ metrics.chargeableWeight|round(0)|int }} kg chargeable
+        {% endif %}
+      </strong>
+    </div>
+    {% if form.get('destinationType') %}
+    <div>
+      <p class="eyebrow">Destination type</p>
+      <span class="dest-badge">
+        {{ 'Home' if form.destinationType=='Door-to-door' else 'Market' if form.destinationType=='Retail store' else 'Factory' }}
+        {{ form.get('destinationType','Door-to-door') }}
+      </span>
+      {% if form.get('destinationType')=='Distribution Centre' %}
+      <div class="dc-flag">Factory DC slot: {{ form.get('dcSlotDate','') }} {{ form.get('dcSlotTime','') }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div>
+      <p class="eyebrow">Collection</p>
+      <strong>{{ form.get('collectionAddress','-') }}</strong>
+      {% if form.get('pickupContactName') %}
+      <div>{{ form.get('pickupContactName') }} - {{ form.get('pickupContactPhone','') }}</div>
+      {% endif %}
+    </div>
+    <div>
+      <p class="eyebrow">Delivery</p>
+      <strong>{{ form.get('deliveryAddress','-') }}</strong>
+      {% if form.get('dropoffContactName') %}
+      <div>{{ form.get('dropoffContactName') }} - {{ form.get('dropoffContactPhone','') }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid two-up">
+
+    <!-- LEFT: quotes list -->
+    <section>
+
+      <!-- AI Selected Supplier banner -->
+      {% if ai_selected %}
+      <div class="ai-panel">
+        <div class="ai-badge">AI AI SELECTED SUPPLIER</div>
+        <h2>{{ ai_selected.supplierName }}</h2>
+        <div>
+          Base: {{ ai_selected.supplierBaseCity }} - {{ ai_selected.proximityKm }} km from pickup
+          &nbsp;-&nbsp; <span class="star-score">* {{ ai_selected.supplierScore }}</span>
+        </div>
+        <div class="ai-score-row">
+          <div class="ai-score-pill">
+            <span class="pill-val">{{ (ai_selected.aiScore * 100)|round(1) }}%</span>
+            <span class="pill-lbl">Composite score</span>
+          </div>
+          <div class="ai-score-pill">
+            <span class="pill-val">{{ (ai_selected.priceScore * 100)|round(0)|int }}%</span>
+            <span class="pill-lbl">Price score</span>
+          </div>
+          <div class="ai-score-pill">
+            <span class="pill-val">{{ (ai_selected.perfScore * 100)|round(0)|int }}%</span>
+            <span class="pill-lbl">Performance</span>
+          </div>
+          <div class="ai-score-pill">
+            <span class="pill-val">{{ (ai_selected.proxScore * 100)|round(0)|int }}%</span>
+            <span class="pill-lbl">Proximity</span>
+          </div>
+          <div class="ai-score-pill">
+            <span class="pill-val">{{ zar(ai_selected.total) }}</span>
+            <span class="pill-lbl">Total price</span>
+          </div>
+        </div>
+        <p>
+          Weights: Price {{ ai_settings.priceWeight }}% - Performance {{ ai_settings.performanceWeight }}% - Proximity {{ ai_settings.proximityWeight }}%
+          - Min score: {{ ai_settings.minPerformanceScore }} - Proximity radius: {{ ai_settings.proximityRadiusKm }} km
+        </p>
+      </div>
+      {% endif %}
+
+      <!-- All eligible vehicles with AI scores -->
+      <div class="panel-head">
+        <h2>All eligible vehicles</h2>
+        <p>Ranked by composite AI score - top supplier pre-selected.</p>
+      </div>
+
+      {% for q in quotes %}
+        {% if not q.get('aiExcluded') %}
+        <div class="quote-card {% if loop.first %}ai-top{% endif %}">
+          <div>
+            <div>
+              <div>
+                {% if loop.first %}<span>AI AI BEST MATCH</span>{% endif %}
+                {% if loop.first %}<span>Best BEST VALUE</span>{% endif %}
+              </div>
+              <h3>{{ q.name }}</h3>
+              <p>{{ q.description }}</p>
+              <div>
+                <strong>{{ q.supplierName }}</strong>
+                &nbsp;-&nbsp; <span class="star-score">* {{ q.supplierScore }}</span>
+                &nbsp;-&nbsp; {{ q.proximityKm }} km from pickup
+                &nbsp;-&nbsp; AI score: <strong>{{ (q.aiScore * 100)|round(1) }}%</strong>
+              </div>
+              <div>
+                <span>Cargo On-time: ~{{ (q.supplierScore / 5 * 97)|round|int }}%</span>
+                <span>OK Accepts ~{{ (q.supplierScore / 5 * 95)|round|int }}% of bookings</span>
+              </div>
+            </div>
+            <div>
+              <div>{{ zar(q.total) }}</div>
+              <div>incl. {{ zar(q.platformFee) }} platform fee</div>
+              <div>{{ q.transitTime }}</div>
+            </div>
+          </div>
+          <div>
+            <div>
+              <span>Load utilisation: {{ q.utilisation }}%</span>
+              {% if q.isContainer %}
+                <span>Ship {{ q.containerType }} - Skeletal trailer - ISO container only</span>
+              {% else %}
+                <span>Max {{ "{:,}".format(q.maxWeight) }} kg - {{ q.maxCBM }} CBM - {{ q.maxPallets }} pallets</span>
+              {% endif %}
+            </div>
+            <div class="util-bar-wrap"><div class="util-bar"></div></div>
+          </div>
+        </div>
+        {% endif %}
+      {% endfor %}
+
+      <!-- AI-excluded (score/proximity filtered) -->
+      {% set ai_excluded = quotes|selectattr('aiExcluded')|list %}
+      {% if ai_excluded %}
+      <div>
+        <p>AI-excluded suppliers ({{ ai_excluded|length }})</p>
+        {% for q in ai_excluded %}
+        <div class="ai-excluded-card">
+          <div>
+            <div>
+              <strong>{{ q.name }}</strong> - {{ q.supplierName }}
+              <div>{{ q.aiExclusionReason }}</div>
+            </div>
+            <span>{{ zar(q.total) }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Truck-excluded (physically can't carry load) -->
+      {% if excluded %}
+      <div>
+        <div class="panel-head"><h2>Excluded vehicles</h2><p>Cannot physically carry this load - adjust cargo details to unlock.</p></div>
+        {% for ex in excluded %}
+        <div>
+          <strong>{{ ex.name }}</strong>
+          <ul>
+            {% for r in ex.reasons %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+    </section>
+
+    <!-- RIGHT: booking confirmation -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Confirm booking</h2>
+        <p>The AI engine has pre-selected the optimal supplier. Review and confirm.</p>
+      </div>
+
+      {% if ai_selected %}
+      <div>
+        <p>AI AI-selected: {{ ai_selected.supplierName }}</p>
+        <p>{{ ai_selected.name }} &nbsp;-&nbsp; <span class="star-score">* {{ ai_selected.supplierScore }}</span></p>
+      </div>
+
+      {% if form.get('destinationType')=='Distribution Centre' %}
+      <div class="dc-flag">
+        Factory DC delivery - slot must be met: {{ form.get('dcSlotDate') }} {{ form.get('dcSlotTime') }}
+      </div>
+      {% endif %}
+
+      <div>
+        <span>Supplier total</span><strong>{{ zar(ai_selected.supplierTotal) }}</strong>
+      </div>
+      <div>
+        <span>Platform fee ({{ "%.0f"|format(ai_selected.platformFee / ai_selected.supplierTotal * 100) if ai_selected.supplierTotal else '' }}%)</span>
+        <strong>{{ zar(ai_selected.platformFee) }}</strong>
+      </div>
+      <div>
+        <span>Total (ZAR)</span><span>{{ zar(ai_selected.total) }}</span>
+      </div>
+
+      <form method="POST" action="{{ url_for('shipper.new_booking') }}" id="booking-form">
+        <input type="hidden" name="supplierId" value="{{ ai_selected.supplierId if ai_selected else '' }}"/>
+        <input type="hidden" name="total" id="total-hidden" value="{{ ai_selected.total if ai_selected else 0 }}"/>
+        <input type="hidden" name="paymentMethod" id="pm-hidden" value="Instant EFT"/>
+
+        <p>Select payment method</p>
+        {% for pm, icon in [('Instant EFT','Bank'),('Debit / Credit Card','Card'),('Business Wallet','Wallet'),('30-Day Invoice','Doc')] %}
+        <label onclick="selectPM(this,'{{ pm }}')">
+          <span>{{ icon }}</span>
+          <div><strong>{{ pm }}</strong></div>
+        </label>
+        {% endfor %}
+
+        <button type="submit" class="primary-button wide-button">
+          Place order &amp; notify supplier →
+        </button>
+      </form>
+      <p>
+        Waybill PDF with QR code generated within 60 seconds of supplier acceptance.
+        Supplier has {{ ai_settings.supplierResponseWindowHours }} hours to accept before auto-reassignment.
+      </p>
+      {% else %}
+      <div class="empty-card">
+        <p>No eligible supplier found for this load. Adjust cargo details or contact support.</p>
+        <a href="{{ url_for('shipper.new_booking') }}" class="ghost-button">← Edit shipment</a>
+      </div>
+      {% endif %}
+    </section>
+
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function selectPM(label, pm) {
+  document.querySelectorAll('#booking-form label').forEach(l => {
+    l.style.borderColor = 'var(--line)';
+    l.style.background = 'rgba(255,255,255,.5)';
+  });
+  label.style.borderColor = 'var(--accent)';
+  label.style.background = 'rgba(21,95,160,.07)';
+  document.getElementById('pm-hidden').value = pm;
+}
+// Pre-select first option on load
+window.addEventListener('DOMContentLoaded', function() {
+  var first = document.querySelector('#booking-form label');
+  if (first) selectPM(first, 'Instant EFT');
+});
+</script>
+{% endblock %}

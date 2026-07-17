@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace - Availability</p>
+      <h1>Availability calendar</h1>
+      <p class="topbar-copy">Block out dates when your fleet is unavailable - maintenance, public holidays, or peak pre-booked periods. This prevents booking offers being sent on those dates.</p>
+    </div>
+  </div>
+
+  <div class="grid two-up">
+
+    <!-- Calendar view -->
+    <section class="panel">
+      <div>
+        <h2 id="cal-month-label">June 2026</h2>
+        <div class="button-row">
+          <button class="ghost-button" onclick="changeMonth(-1)"><</button>
+          <button class="ghost-button" onclick="changeMonth(1)">></button>
+        </div>
+      </div>
+
+      <!-- Day labels -->
+      <div class="cal-grid">
+        {% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+        <div class="cal-header">{{ d }}</div>
+        {% endfor %}
+      </div>
+
+      <!-- Calendar cells rendered by JS -->
+      <div class="cal-grid" id="cal-cells"></div>
+
+      <!-- Legend -->
+      <div>
+        <div><div class="type-dot maintenance"></div> Maintenance</div>
+        <div><div class="type-dot holiday"></div> Public holiday</div>
+        <div><div class="type-dot peak"></div> Peak/pre-booked</div>
+        <div>Today</div>
+      </div>
+    </section>
+
+    <!-- Block management -->
+    <div class="stack">
+
+      <!-- Existing blocks -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Blocked dates</h2>
+          <p>{{ blocked_dates|length }} date{{ 's' if blocked_dates|length != 1 }} blocked</p>
+        </div>
+        {% for b in blocked_dates | sort(attribute='date') %}
+        <div class="block-card">
+          <div class="type-dot {{ b.type }}"></div>
+          <div>
+            <strong>{{ b.date }}</strong>
+            <p class="muted">{{ b.reason }}</p>
+            <span class="pill">{{ b.type | capitalize }}</span>
+          </div>
+          <form action="{{ url_for('supplier.remove_availability_block', block_id=b.id) }}" method="POST" onsubmit="return confirm('Remove this block?')">
+            <button type="submit" class="ghost-button">Remove</button>
+          </form>
+        </div>
+        {% else %}
+        <div class="empty-card">
+          <p class="muted">No blocked dates. Your fleet is shown as available for all future dates.</p>
+        </div>
+        {% endfor %}
+      </section>
+
+      <!-- Add block form -->
+      <section class="panel">
+        <div class="panel-head"><h2>Block a date</h2></div>
+        <form action="{{ url_for('supplier.block_availability') }}" method="POST">
+          <div class="form-grid">
+            <label class="form-span">
+              Date
+              <input type="date" name="date" id="block-date" required min="{{ today }}">
+            </label>
+            <label class="form-span">
+              Reason
+              <input type="text" name="reason" placeholder="e.g. Fleet maintenance day" required>
+            </label>
+            <label class="form-span">
+              Type
+              <select name="type">
+                <option value="maintenance">Tool Maintenance</option>
+                <option value="holiday">Away Public holiday</option>
+                <option value="peak">Cargo Peak / pre-booked</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="primary-button wide-button">+ Block date</button>
+        </form>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Impact notice -->
+  <section class="panel">
+    <div>
+      <span>Warning</span>
+      <div>
+        <strong>How this affects your booking offers</strong>
+        <p class="muted">When a date is blocked, the AI matching engine will skip your company when assigning bookings for that collection date. This protects your acceptance rate - you won't receive offers you'd have to reject. Blocks apply to collection dates, not delivery dates.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const blockedDates = {{ blocked_dates | map(attribute='date') | list | tojson }};
+const blockedTypes = {};
+{% for b in blocked_dates %}blockedTypes['{{ b.date }}'] = '{{ b.type }}';{% endfor %}
+
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let viewYear = 2026, viewMonth = 5; // 0-indexed month
+
+function changeMonth(dir){
+  viewMonth += dir;
+  if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+  if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+  renderCal();
+}
+
+function renderCal(){
+  const label = document.getElementById('cal-month-label');
+  label.textContent = MONTHS[viewMonth] + ' ' + viewYear;
+
+  const cells = document.getElementById('cal-cells');
+  cells.innerHTML = '';
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const firstDay = new Date(viewYear, viewMonth, 1);
+  const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+  // Monday-based offset
+  let startOffset = firstDay.getDay() - 1;
+  if(startOffset < 0) startOffset = 6;
+
+  // Empty cells
+  for(let i=0;i<startOffset;i++){
+    cells.insertAdjacentHTML('beforeend','<div class="cal-day empty"></div>');
+  }
+
+  for(let d=1;d<=daysInMonth;d++){
+    const dt = new Date(viewYear, viewMonth, d);
+    const iso = dt.toISOString().split('T')[0];
+    let cls = 'cal-day';
+    if(dt.getTime() === today.getTime()) cls += ' today';
+    if(dt < today) cls += ' past';
+    if(blockedDates.includes(iso)){
+      const t = blockedTypes[iso] || 'maintenance';
+      cls += ' blocked ' + t;
+    }
+    cells.insertAdjacentHTML('beforeend',
+      `<div class="${cls}" title="${blockedDates.includes(iso) ? blockedTypes[iso] : ''}" onclick="selectDay('${iso}')">${d}</div>`
+    );
+  }
+}
+
+function selectDay(iso){
+  const input = document.getElementById('block-date');
+  if(input) input.value = iso;
+}
+
+// Set min date for input
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  const inp = document.getElementById('block-date');
+  if(inp) inp.min = today;
+  renderCal();
+});
+</script>
+{% endblock %}

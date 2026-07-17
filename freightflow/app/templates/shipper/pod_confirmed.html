@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div>OK</div>
+  <h1>Delivery Confirmed!</h1>
+  <p class="muted">Booking <strong>{{ booking.ref }}</strong> is now marked <strong>Delivered</strong>.</p>
+
+  <section class="panel">
+    <p>What happened now:</p>
+    <div>
+      <span>List</span>
+      <span>Booking status updated to <strong>Delivered</strong></span>
+    </div>
+    <div>
+      <span>Invoice</span>
+      <span>Invoice generated automatically</span>
+    </div>
+    <div>
+      <span>Alert</span>
+      <span>Shipper notified{% if finance_email %} - Finance contact: <strong>{{ finance_email }}</strong>{% endif %}</span>
+    </div>
+    <div>
+      <span>User</span>
+      <span>Confirmed by: <strong>{{ scanner }}</strong></span>
+    </div>
+  </section>
+
+  <p>This page is your digital proof of delivery. Screenshot or close - your work here is done.</p>
+</div>
+{% endblock %}

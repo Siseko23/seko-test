@@ -1,0 +1,21 @@
+{% extends 'tms/base.html' %}
+{% block title %}Fleet Timeline{% endblock %}
+{% block body %}
+<section class="command-page-head"><div><p class="eyebrow">Trip Planning</p><h1>Fleet timeline</h1><p class="lede">Current, reserved and completed trips grouped by horse.</p></div></section>
+<div class="grid">
+{% for group in fleet_groups %}
+<section class="panel span12 fleet-timeline-group">
+  <div class="panel-head"><div><p class="eyebrow">Horse schedule</p><h2>{{ group.vehicle.reg_number }}</h2><p>{{ group.vehicle.vehicle_type }} · {{ group.vehicle.current_city or 'Location pending' }}</p></div></div>
+  <div class="trip-timeline">
+  {% for a in group.assignments %}
+    <article class="trip-timeline-item {{ a.chain_status|lower }}">
+      <div><span class="status-badge {% if a.chain_status == 'Completed' %}success{% elif a.chain_status == 'Reserved' %}warning{% else %}info{% endif %}">{{ a.chain_status }}</span><small>Trip {{ a.sequence_number }}{% if a.is_return_trip %} · Return trip{% endif %}</small></div>
+      <h3>{{ a.booking.ref }}</h3><p>{{ a.origin_city or 'Origin' }} → {{ a.destination_city or 'Destination' }}</p>
+      <dl class="candidate-facts"><div><dt>Depart</dt><dd>{{ a.depart_at.strftime('%d %b %Y %H:%M') if a.depart_at else 'TBC' }}</dd></div><div><dt>ETA</dt><dd>{{ a.eta_at.strftime('%d %b %Y %H:%M') if a.eta_at else 'TBC' }}</dd></div><div><dt>Available</dt><dd>{{ a.available_at.strftime('%d %b %Y %H:%M') if a.available_at else 'TBC' }}</dd></div><div><dt>Driver</dt><dd>{{ a.driver.name }}</dd></div><div><dt>Trailer</dt><dd>{{ a.trailer.asset_number if a.trailer else 'Rigid / none' }}</dd></div></dl>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+{% else %}<section class="panel span12"><div class="empty-state"><h3>No trip schedule yet</h3><p>Assignments will appear here after Operations commits resources.</p></div></section>{% endfor %}
+</div>
+{% endblock %}

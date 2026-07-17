@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace</p>
+      <h1>Bookings</h1>
+      <p class="topbar-copy">Accept or reject pending bookings. Auto-reassignment triggers when the 12-hour accept + driver assignment SLA window expires.</p>
+    </div>
+    {% if pending %}
+    <div>
+      <span>
+        Pending {{ pending|length }} booking{{ 's' if pending|length > 1 }} awaiting action
+      </span>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if pending %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Alert New bookings - action required</h2>
+      <p>Accept first, then assign driver/vehicle before the 12-hour window expires</p>
+    </div>
+    <div class="stack">
+      {% for b in pending %}
+      <div>
+        <!-- Booking header -->
+        <div>
+          <div>
+            <div>
+              <strong>{{ b.ref }}</strong>
+              <span class="pill">Pending action</span>
+            </div>
+            <p>{{ b.route }}</p>
+            <p class="muted">Shipper: {{ b.shipper }} &middot; Response window: {{ b.supplierResponseWindow }}</p>
+          </div>
+          <div>
+            <p class="muted">Your rate</p>
+            <strong>{{ zar(b.value) }}</strong>
+          </div>
+        </div>
+
+        <!-- Booking details grid -->
+        <div>
+          <div>
+            <p class="muted">Collection address</p>
+            <p>{{ b.collectionAddress }}</p>
+            <p>Contact: {{ b.collectionContact }} - {{ b.collectionPhone }}</p>
+          </div>
+          <div>
+            <p class="muted">Delivery address</p>
+            <p>{{ b.deliveryAddress }}</p>
+            <p>Contact: {{ b.deliveryContact }} - {{ b.deliveryPhone }}</p>
+          </div>
+          <div>
+            <p class="muted">Load</p>
+            <p>{{ b.pieces }} {{ b.unitType }}</p>
+            <p>{{ b.commodity }}</p>
+            {% if b.isFragile %}
+            <span> FRAGILE</span>
+            {% endif %}
+          </div>
+          {% if b.collectedAt or b.dcSlotDate %}
+          <div>
+            <p class="muted">Collection date</p>
+            <p>{{ b.collectedAt or b.dcSlotDate }}</p>
+          </div>
+          {% endif %}
+          <div>
+            <p class="muted">Destination type</p>
+            <p>{{ b.destinationType }}</p>
+            {% if b.dcBookingRef %}<p>DC ref: {{ b.dcBookingRef }}</p>{% endif %}
+          </div>
+          <div>
+            <p class="muted">Booking created</p>
+            <p>{{ b.createdAt }}</p>
+          </div>
+        </div>
+
+        <!-- Accept / Reject actions -->
+        <div>
+          <!-- Accept form: driver assignment happens on Dispatch Centre after acceptance, within the same 12-hour SLA. -->
+          <form method="POST" action="{{ url_for('supplier.accept_booking', ref=b.ref) }}">
+            <div>
+              <p class="muted">Step 1: accept the paid booking. Step 2: go to Dispatch Centre and assign a driver/vehicle before the 12-hour SLA expires.</p>
+            </div>
+            <button type="submit" class="primary-button">OK Accept booking</button>
+          </form>
+          <!-- Reject form -->
+          <form method="POST" action="{{ url_for('supplier.reject_booking', ref=b.ref) }}"
+            onsubmit="return confirm('Reject booking {{ b.ref }}? The next available supplier will be notified.')">
+            <button type="submit" class="ghost-button">x Reject</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel">
+    <div class="panel-head"><h2>Booking history</h2></div>
+    <div class="toggle-row">
+      {% for s in ['All','Confirmed','In Transit','Delivered','Rejected'] %}
+      <button class="nav-chip {% if loop.first %}active{% endif %}" onclick="filterBookings('{{ s }}',this)">{{ s }}</button>
+      {% endfor %}
+    </div>
+    <div class="table-like" id="booking-table">
+      {% for b in bookings %}
+      {% if b.status != 'Awaiting Operations Confirmation' %}
+      <div class="table-row" data-status="{{ b.status }}">
+        <div>
+          <strong>{{ b.ref }}</strong>
+          <p class="muted">{{ b.route }}</p>
+        </div>
+        <div>
+          <p>{{ b.shipper }}</p>
+          <p class="muted">{{ b.commodity }} - {{ b.pieces }} {{ b.unitType }}</p>
+        </div>
+        <div>
+          <p>{{ zar(b.value) }}</p>
+          {% if b.driverName %}<p class="muted">Driver: {{ b.driverName }}</p>{% endif %}
+          {% if b.vehicleReg %}<p class="muted">Vehicle: {{ b.vehicleReg }}</p>{% endif %}
+          {% if b.collectedAt %}<p class="muted">Collected: {{ b.collectedAt }}</p>{% endif %}
+          {% if b.deliveredAt %}<p class="muted">Delivered: {{ b.deliveredAt }}</p>{% endif %}
+        </div>
+        <div>
+          <span class="pill {% if b.status in ('Confirmed','Delivered') %}badge{% endif %}"
+           >
+            {{ b.status }}
+          </span>
+          <a href="{{ url_for('supplier.booking_documents', ref=b.ref) }}"
+             class="ghost-button" title="Open shipment documents">Documents</a>
+          {% if b.status in ('Driver Assigned','Collected','In Transit','Approaching Destination') %}<a class="ghost-button" href="{{ url_for('supplier.tracking') }}">Tracking</a>{% endif %}
+          {% if b.driverName %}<a class="ghost-button" href="{{ url_for('supplier.chat_thread', driver_id=b.driverId) if b.driverId else url_for('supplier.bookings') }}">Chat</a>{% endif %}
+          {% if b.locationAccessStatus == 'Pending' %}
+          <form method="post" action="{{ url_for('supplier.location_access_decision', ref=b.ref) }}">
+            <input type="hidden" name="decision" value="approve">
+            <button class="ghost-button" type="submit">Approve GPS</button>
+          </form>
+          <form method="post" action="{{ url_for('supplier.location_access_decision', ref=b.ref) }}">
+            <input type="hidden" name="decision" value="reject">
+            <button class="ghost-button" type="submit">Reject GPS</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="empty-card">No booking history yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+function filterBookings(status,btn){
+  document.querySelectorAll('.nav-chip').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#booking-table .table-row').forEach(r=>{
+    r.style.display=(status==='All'||r.dataset.status===status)?'flex':'none';
+  });
+}
+</script>{% endblock %}

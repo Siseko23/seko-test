@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Customer support</p>
+      <h1>{{ report.id }}</h1>
+      <p class="topbar-copy">{{ report.category }} - {{ report.shipper }} - Booking {{ report.bookingRef }}</p>
+    </div>
+    <div>
+      {% if report.status != 'Resolved' %}
+      <form method="POST" action="{{ url_for('admin.complaint_detail', ref=report.ref) }}">
+        <button class="primary-button">OK Mark resolved</button>
+      </form>
+      <form method="POST" action="{{ url_for('admin.complaint_detail', ref=report.ref) }}">
+        <button class="ghost-button"> Escalate</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid two-up">
+    <section class="panel">
+      <div class="panel-head"><h2>Support thread</h2><p>Reply as FreightFlow Support. The shipper sees your messages. The supplier does not see this thread.</p></div>
+      <div id="thread">
+        {% for msg in report.thread %}
+        <div>
+          <div>
+            {% if msg.sender != 'shipper' %}
+            <p>
+              {% if msg.sender=='support' %}Shield You (Support){% else %}List System{% endif %}
+            </p>
+            {% else %}
+            <p>Company {{ report.shipper }}</p>
+            {% endif %}
+            {{ msg.text }}
+          </div>
+          <p>{{ msg.time }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if report.status != 'Resolved' %}
+      <form method="POST" action="{{ url_for('admin.reply_report', ref=report.ref) }}">
+        <textarea name="message" rows="2" placeholder="Reply as FreightFlow Support..." required></textarea>
+        <div>
+          <button type="submit" name="notify_supplier" value="1" class="ghost-button">Reply + notify supplier</button>
+          <button type="submit" class="primary-button">Reply to shipper</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Case details</h2></div>
+        <div class="stack">
+          <div class="summary-row"><span>Case ID</span><strong>{{ report.id }}</strong></div>
+          <div class="summary-row"><span>Shipper</span><strong>{{ report.shipper }}</strong></div>
+          <div class="summary-row"><span>Supplier</span><strong>{{ report.supplier }}</strong></div>
+          <div class="summary-row"><span>Booking</span><strong>{{ report.bookingRef }}</strong></div>
+          <div class="summary-row"><span>Category</span><strong>{{ report.category }}</strong></div>
+          <div class="summary-row"><span>Priority</span>
+            <strong>
+              {{ report.priority }}
+            </strong>
+          </div>
+          {% if report.disputeAmount %}
+          <div class="summary-row"><span>In dispute</span><strong>{{ zar(report.disputeAmount) }}</strong></div>
+          {% endif %}
+          <div class="summary-row"><span>Opened</span><strong>{{ report.createdAt }}</strong></div>
+          <div class="summary-row"><span>Assigned to</span><strong>{{ report.assignedAgent or 'Unassigned' }}</strong></div>
+        </div>
+        <form method="POST" action="{{ url_for('admin.complaint_detail', ref=report.ref) }}">
+          <select name="agent">
+            {% for a in support_agents %}
+            <option value="{{ a.name }}" {% if report.assignedAgent==a.name %}selected{% endif %}>{{ a.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="ghost-button">Assign</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Supplier notification</h2></div>
+        <form method="POST" action="{{ url_for('admin.complaint_detail', ref=report.ref) }}">
+          <textarea name="supplier_message" rows="3" placeholder="Message to send to {{ report.supplier }} regarding this report..."></textarea>
+          <button type="submit" class="ghost-button wide-button">Email Send to supplier</button>
+        </form>
+        <p class="muted">The supplier sees this notification in their portal and via email. The shipper is not shown supplier responses.</p>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const t = document.getElementById('thread');
+if (t) t.scrollTop = t.scrollHeight;
+</script>
+{% endblock %}

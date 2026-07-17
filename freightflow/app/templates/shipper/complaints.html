@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal</p>
+      <h1>My complaints</h1>
+      <p class="topbar-copy">All complaints are first reviewed by our support team before the supplier is contacted. You will never need to approach a supplier or driver directly.</p>
+    </div>
+    <a href="{{ url_for('shipper.complaint_new') }}" class="primary-button">+ New complaint</a>
+  </div>
+
+  <div>
+    <span>Shield</span>
+    <div>
+      <strong>Reviewed by Customer Service before Operations escalation</strong>
+      <p class="muted">Every complaint is reviewed by Customer Service before it is escalated to Operations. The admin may add notes, request further information, or close the complaint without escalation if appropriate.</p>
+    </div>
+  </div>
+
+  <div class="table-like">
+    {% for c in complaints %}
+    <div class="table-row">
+      <div>
+        <strong>{{ c.ref }}</strong>
+        <p class="muted">{{ c.category }}</p>
+        {% if c.booking %}<p>Booking: {{ c.booking.ref }}</p>{% endif %}
+      </div>
+      <div>
+        <p>{{ c.description[:90] }}{% if c.description|length > 90 %}...{% endif %}</p>
+        <p class="muted">Submitted: {{ c.created_at.strftime('%d %b %Y, %H:%M') }}</p>
+      </div>
+      <div>
+        <span>
+          {{ c.status }}
+        </span>
+        {% if c.priority == 'Critical' %}
+        <span> Critical</span>
+        {% elif c.priority == 'Urgent' %}
+        <span> Urgent</span>
+        {% endif %}
+        <a href="{{ url_for('shipper.complaint_detail', ref=c.ref) }}" class="ghost-button">View →</a>
+      </div>
+    </div>
+    {% else %}
+    <div>
+      <p>OK</p>
+      <p class="muted">No complaints yet. If you experience a cargo issue, click "New complaint" above.</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

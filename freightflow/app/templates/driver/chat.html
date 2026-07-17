@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Driver portal</p>
+      <h1>Contact Operations</h1>
+      <p class="topbar-copy">Message {{ driver.supplier.company_name }} directly - report issues, delays, or request instructions.</p>
+    </div>
+  </div>
+
+  <div class="grid two-up">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="avatar">{{ driver.supplier.company_name[:2].upper() }}</div>
+          <div>
+            <h2>{{ driver.supplier.company_name }}</h2>
+            <p class="muted">Your transport company</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="chat-messages">
+        {% if messages %}
+          {% for m in messages %}
+          <div>
+            <div class="chat-bubble {% if m.sender_role=='driver' %}bubble-out{% else %}bubble-in{% endif %}">
+              {{ m.text }}
+              {% if m.issue_type %}<p class="issue-tag">Warning {{ m.issue_type }}</p>{% endif %}
+              {% if m.attachment %}<p>Attachment {{ m.attachment }}</p>{% endif %}
+            </div>
+            <p class="bubble-time">{{ m.created_at.strftime('%d %b, %H:%M') }}</p>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div>
+            <p>Chat</p>
+            <p>No messages yet. Use the form below to contact your supplier.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <form method="POST" action="{{ url_for('driver.chat_send') }}">
+        <div>
+          <p>Issue type (optional)</p>
+          <div>
+            {% for issue in ['Breakdown','Delay','Gate refusal','Wrong address','Cargo issue','Other'] %}
+            <label>
+              <input type="radio" name="issue_type" value="{{ issue }}" onchange="document.getElementById('issue-display').textContent='Issue: '+this.value"/>
+              <span class="issue-tag" onclick="this.style.borderColor='var(--accent)'">{{ issue }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <p id="issue-display"></p>
+        </div>
+        <div>
+          <textarea name="text" rows="2" placeholder="Type your message..." required></textarea>
+          <button type="submit" class="primary-button">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Quick report shortcuts</h2></div>
+      <div class="stack">
+        {% for shortcut in [('Truck','Running late','I am running approximately 30 minutes behind schedule due to traffic.'),('Tool','Vehicle breakdown','Vehicle has broken down. Please arrange assistance or a replacement vehicle.'),('Roadwork','Gate refusal','Gate refused entry. Awaiting instructions from shipper / consignee.'),('Cargo','Cargo issue','There is a cargo discrepancy or damage at collection. Please advise.'),('OK','Arrived at destination','I have arrived at the delivery address and am waiting for offloading.')] %}
+        <button class="ghost-button" onclick="document.querySelector('textarea[name=text]').value='{{ shortcut[2] }}'">
+          <strong>{{ shortcut[0] }} {{ shortcut[1] }}</strong>
+          <p class="muted">{{ shortcut[2][:60] }}...</p>
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const msgs = document.getElementById('chat-messages');
+if (msgs) msgs.scrollTop = msgs.scrollHeight;
+</script>
+{% endblock %}

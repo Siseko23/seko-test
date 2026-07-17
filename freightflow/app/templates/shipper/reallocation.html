@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal</p>
+      <h1>Reallocate booking - {{ booking.ref }}</h1>
+      <p class="topbar-copy">Choose a different supplier for this booking. The current supplier will be notified.</p>
+    </div>
+    <a href="{{ url_for('shipper.booking_detail', ref=booking.ref) }}" class="ghost-button">← Back</a>
+  </div>
+
+  {% if booking.supplier %}
+  <div>
+    <p>Currently assigned to <strong>{{ booking.supplier.company_name }}</strong> - R {{ '{:,.0f}'.format(booking.quoted_value or 0) }}</p>
+  </div>
+  {% endif %}
+
+  <section class="panel">
+    <div class="panel-head"><h2>Available alternative quotes</h2></div>
+    <div class="table-like">
+      {% for q in other_quotes %}
+      <div class="table-row">
+        <div>
+          <strong>{{ q.supplier.company_name }}</strong>
+          <p class="muted">Score: {{ q.supplier.score }}/5 - {{ q.transit_days }} day transit</p>
+        </div>
+        <div>
+          <p>R {{ '{:,.0f}'.format(q.amount) }}</p>
+        </div>
+        <form method="POST" action="{{ url_for('shipper.reallocation_confirm', ref=booking.ref, quote_id=q.id) }}" onsubmit="return confirm('Reassign this booking to {{ q.supplier.company_name }}?')">
+          <button type="submit" class="primary-button">Reallocate →</button>
+        </form>
+      </div>
+      {% else %}
+      <p class="muted">No alternative quotes available for this booking.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

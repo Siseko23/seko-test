@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin portal - Executive</p>
+      <h1>List Executive Reporting Centre</h1>
+      <p class="topbar-copy">Generate and export platform-wide management reports. PDF, Excel, and CSV formats available.</p>
+    </div>
+    <div class="button-row">
+      <a href="{{ url_for('admin.marketplace') }}" class="ghost-button">Chart Marketplace</a>
+      <a href="{{ url_for('admin.export_bookings_csv') }}" class="primary-button">Download Export CSV</a>
+    </div>
+  </div>
+
+  <!-- KPI summary -->
+  <div class="kpi-strip">
+    <div>
+      <p class="eyebrow">Platform revenue</p>
+      <strong>{{ zar(total_revenue) }}</strong>
+      <p class="small-note">Active bookings</p>
+    </div>
+    <div>
+      <p class="eyebrow">Platform fees earned</p>
+      <strong>{{ zar(platform_fee_total) }}</strong>
+      <p class="small-note">After customer billing</p>
+    </div>
+    <div>
+      <p class="eyebrow">Customer billing</p>
+      <strong>{{ zar(supplier_payouts) }}</strong>
+      <p class="small-note">Net payable</p>
+    </div>
+    <div>
+      <p class="eyebrow">Total bookings</p>
+      <strong>{{ total_bookings }}</strong>
+      <p class="small-note">This period</p>
+    </div>
+  </div>
+
+  <!-- Report library -->
+  <div>
+    <h2>Report library</h2>
+    <div class="stack">
+      {% for r in reports %}
+      {% set icon_type = r.type %}
+      <div class="report-card">
+        <div class="report-icon icon-{{ r.type }}">
+          {% if r.type == 'monthly' %}Date
+          {% elif r.type == 'supplier' %}Company
+          {% elif r.type == 'analytics' %}Chart
+          {% else %}Money{% endif %}
+        </div>
+        <div>
+          <strong>{{ r.title }}</strong>
+          <p class="small-note">Generated: {{ r.generated }} - {{ r.size }}</p>
+        </div>
+        <div>
+          <a class="export-btn" href="{{ url_for('admin.download_report', report_id=r.id, fmt='pdf') }}">Download PDF</a>
+          <a class="export-btn" href="{{ url_for('admin.download_report', report_id=r.id, fmt='xlsx') }}">Download Excel</a>
+          <a class="export-btn" href="{{ url_for('admin.download_report', report_id=r.id, fmt='csv') }}">Download CSV</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Generate new report -->
+  <div class="stat-card">
+    <h3>Generate new report</h3>
+    <div>
+      <div>
+        <label class="small-note">Report type</label>
+        <select>
+          <option>Monthly logistics report</option>
+          <option>Supplier performance report</option>
+          <option>Booking analytics report</option>
+          <option>Financial summary report</option>
+        </select>
+      </div>
+      <div>
+        <label class="small-note">Period from</label>
+        <input type="date">
+      </div>
+      <div>
+        <label class="small-note">Period to</label>
+        <input type="date">
+      </div>
+      <button type="submit" class="primary-button">Generate →</button>
+    </div>
+  </div>
+
+  <!-- Scheduled reports -->
+  <div class="stat-card">
+    <h3>Scheduled reports</h3>
+    <div>
+      <div>
+        <p class="eyebrow">Monthly logistics report</p>
+        <strong>1st of every month</strong>
+        <p class="small-note">Sent to ops@movement.com</p>
+      </div>
+      <div>
+        <p class="eyebrow">Supplier performance</p>
+        <strong>Every Monday 07:00</strong>
+        <p class="small-note">Sent to sipho@movement.com</p>
+      </div>
+      <div>
+        <p class="eyebrow">Financial summary</p>
+        <strong>Last day of month</strong>
+        <p class="small-note">Sent to finance team</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

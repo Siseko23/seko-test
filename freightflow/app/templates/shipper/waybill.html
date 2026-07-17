@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Waybill</p>
+      <h1>{{ booking.ref }}</h1>
+    </div>
+    <button onclick="window.print()" class="ghost-button">Print Print</button>
+  </div>
+
+  <section class="panel">
+    <div>
+      <div>
+        <strong>FreightFlow Nexus</strong>
+        <p class="muted">Waybill / Delivery Note</p>
+      </div>
+      <div>
+        <p>{{ booking.ref }}</p>
+        <p class="muted">{{ booking.created_at.strftime('%d %b %Y') if booking.created_at else '' }}</p>
+      </div>
+    </div>
+
+    {% if booking.is_fragile %}
+    <div>
+      <div>
+        <div></div>
+        <div>FRAGILE</div>
+      </div>
+      <div>
+        <p>Warning Handle with Extreme Care</p>
+        <p>This shipment contains fragile items. Do not stack, drop, or tilt. Keep upright at all times.</p>
+      </div>
+      <div>
+        <div></div>
+        <div>FRAGILE</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="grid two-up">
+      <div>
+        <p class="eyebrow">Collection</p>
+        <p>{{ booking.collection_address or '-' }}</p>
+        <p class="muted">{{ booking.collection_city or '' }}</p>
+        <p class="muted">Contact: {{ booking.collection_contact or '-' }} {{ booking.collection_phone or '' }}</p>
+      </div>
+      <div>
+        <p class="eyebrow">Delivery</p>
+        <p>{{ booking.delivery_address or '-' }}</p>
+        <p class="muted">{{ booking.delivery_city or '' }}</p>
+        <p class="muted">Contact: {{ booking.delivery_contact or '-' }} {{ booking.delivery_phone or '' }}</p>
+      </div>
+    </div>
+
+    <table>
+      <tr><td>Commodity</td><td>{{ booking.commodity or '-' }}</td></tr>
+      <tr><td>Pieces</td><td>{{ booking.pieces or '-' }}</td></tr>
+      <tr><td>Total weight</td><td>{{ booking.total_weight_kg or '-' }} kg</td></tr>
+      <tr><td>Vehicle type</td><td>{{ booking.vehicle_type_req or '-' }}</td></tr>
+      <tr><td>Carrier</td><td>{{ booking.supplier.company_name if booking.supplier else '-' }}</td></tr>
+      {% if booking.driver %}
+      <tr><td>Driver</td><td>{{ booking.driver.name }}</td></tr>
+      {% endif %}
+      {% if booking.vehicle %}
+      <tr><td>Vehicle reg</td><td>{{ booking.vehicle.reg_number }}</td></tr>
+      {% endif %}
+    </table>
+
+    <div class="waybill-qr-grid">
+      {% if booking.collection_evidence and booking.collection_evidence.qr_token %}
+      <div class="waybill-qr">
+        {{ qr_svg(booking.collection_evidence.qr_token, 140) | safe }}
+        <strong>COLLECTION QR</strong>
+        <p class="muted">Driver scans this QR at pickup.</p>
+      </div>
+      {% endif %}
+      {% if booking.pod_token and booking.pod_token.token %}
+      <div class="waybill-qr">
+        {{ qr_svg(booking.pod_token.token, 140) | safe }}
+        <strong>DELIVERY QR</strong>
+        <p class="muted">Receiver presents this QR at delivery.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <div>
+        <p class="muted">Sender signature</p>
+        <div></div>
+      </div>
+      <div>
+        <p class="muted">Receiver signature</p>
+        <div></div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

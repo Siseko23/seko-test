@@ -1,0 +1,21 @@
+{% extends 'tms/base.html' %}
+{% block title %}Driver Documents | FreightFlow{% endblock %}
+{% block body %}
+<section class="page-header"><div><span class="eyebrow">Driver Command</span><h1>Documents</h1><p>Job cards, waybills, collection evidence and proof of delivery for your assigned trips.</p></div></section>
+<div class="document-grid">
+{% for booking in bookings %}
+<article class="document-card">
+  <span class="status-badge">{{ booking.status }}</span>
+  <h2>{{ booking.ref }}</h2>
+  <p>{{ booking.collection_city or booking.collection_address }} → {{ booking.delivery_city or booking.delivery_address }}</p>
+  <div class="document-actions">
+    <a class="btn btn-secondary" href="{{ url_for('tms.driver_job', ref=booking.ref) }}">Open Job</a>
+    {% if booking.waybill_path %}<a class="btn btn-primary" href="{{ booking.waybill_path }}">Waybill</a>{% endif %}
+    {% if booking.pod_path %}<a class="btn btn-primary" href="{{ booking.pod_path }}">POD</a>{% endif %}
+  </div>
+</article>
+{% else %}
+<div class="empty-state"><h2>No documents yet</h2><p>Documents will appear when jobs are assigned and evidence becomes available.</p></div>
+{% endfor %}
+</div>
+{% endblock %}

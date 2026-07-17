@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Waybill - {{ booking.ref }}</title>
+  
+  
+  
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=5"></head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">FF</div>
+    <div>
+      <strong>FreightFlow Nexus</strong><br>
+      <span>Digital freight marketplace</span>
+    </div>
+  </div>
+  <div class="waybill-num">
+    <h1>WAYBILL</h1>
+    <p>{{ booking.ref }}</p>
+    <span class="status-tag {{ 'delivered' if booking.status == 'Delivered' else 'transit' if booking.status == 'In Transit' else 'confirmed' }}">{{ booking.status }}</span>
+  </div>
+</div>
+
+<!-- Route banner -->
+<div class="route-banner">
+  <div>
+    <p>COLLECTION</p>
+    <strong>{{ booking.route.split(' → ')[0] }}</strong>
+  </div>
+  <div class="route-line"></div>
+  <div>Truck</div>
+  <div class="route-line"></div>
+  <div>
+    <p>DELIVERY</p>
+    <strong>{{ booking.route.split(' → ')[1] }}</strong>
+  </div>
+</div>
+
+<div class="two-col">
+  <!-- Shipper details -->
+  <div class="section">
+    <div class="section-title">Shipper / Consignor</div>
+    <div class="field"><div class="field-label">Company</div><div class="field-value">{{ booking.shipper }}</div></div>
+    <div class="field"><div class="field-label">Collection address</div><div class="field-value">{{ booking.collectionAddress }}</div></div>
+    <div class="field"><div class="field-label">Contact</div><div class="field-value">{{ booking.collectionContact }}</div></div>
+    <div class="field"><div class="field-label">Phone</div><div class="field-value">{{ booking.collectionPhone }}</div></div>
+    {% if booking.collectedAt %}<div class="field"><div class="field-label">Collected at</div><div class="field-value">{{ booking.collectedAt }}</div></div>{% endif %}
+  </div>
+
+  <!-- Receiver details -->
+  <div class="section">
+    <div class="section-title">Receiver / Consignee</div>
+    <div class="field"><div class="field-label">Delivery address</div><div class="field-value">{{ booking.deliveryAddress }}</div></div>
+    <div class="field"><div class="field-label">Contact</div><div class="field-value">{{ booking.deliveryContact }}</div></div>
+    <div class="field"><div class="field-label">Phone</div><div class="field-value">{{ booking.deliveryPhone }}</div></div>
+    {% if booking.destinationType %}<div class="field"><div class="field-label">Destination type</div><div class="field-value">{{ booking.destinationType }}</div></div>{% endif %}
+    {% if booking.deliveredAt %}<div class="field"><div class="field-label">Delivered at</div><div class="field-value">{{ booking.deliveredAt }}</div></div>{% endif %}
+  </div>
+</div>
+
+<!-- Carrier details -->
+<div class="section">
+  <div class="section-title">Carrier / Transport details</div>
+  <div class="two-col">
+    <div>
+      <div class="field"><div class="field-label">Supplier</div><div class="field-value">{{ booking.supplier }}</div></div>
+      <div class="field"><div class="field-label">Driver</div><div class="field-value">{{ booking.driverName }}</div></div>
+    </div>
+    <div>
+      <div class="field"><div class="field-label">Vehicle registration</div><div class="field-value">{{ booking.vehicleReg }}</div></div>
+      {% if booking.dcSlotDate %}<div class="field"><div class="field-label">DC delivery slot</div><div class="field-value">{{ booking.dcSlotDate }} - {{ booking.dcSlotTime }}</div></div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Cargo details -->
+<div class="section">
+  <div class="section-title">Cargo description</div>
+  <table class="cargo-table">
+    <thead>
+      <tr><th>Description</th><th>Qty</th><th>Unit</th><th>Weight (kg)</th><th>Booking ref</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>{{ booking.commodity }}</td>
+        <td>{{ booking.pieces }}</td>
+        <td>{{ booking.unitType }}</td>
+        <td>{{ booking.pieces * booking.weightPerItem }} kg total</td>
+        <td>{{ booking.ref }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+{% if booking.dcBookingRef %}
+<div class="section">
+  <div class="section-title">DC reference</div>
+  <div class="field"><div class="field-label">DC booking reference</div><div class="field-value">{{ booking.dcBookingRef }}</div></div>
+</div>
+{% endif %}
+
+<!-- Signatures -->
+<div class="signatures">
+  <div class="sig-box">
+    <p>Collection signature (driver)</p>
+    <div></div>
+    <p>Name: ______________________ Date: _______</p>
+  </div>
+  <div class="sig-box">
+    <p>Delivery signature (receiver)</p>
+    <div></div>
+    <p>Name: ______________________ Date: _______</p>
+  </div>
+</div>
+
+<div class="footer">
+  <p>FreightFlow Nexus - support@movement.com - Generated {{ booking.createdAt }}</p>
+  <p>This waybill is a legal freight document. Keep a copy for your records.</p>
+</div>
+
+<!-- Print/download bar -->
+<div class="print-bar no-print">
+  <span>Waybill - {{ booking.ref }}</span>
+  <div>
+    <button onclick="window.print()">Print Print / Save as PDF</button>
+    <a href="javascript:history.back()">← Back</a>
+  </div>
+</div>
+
+</body>
+</html>

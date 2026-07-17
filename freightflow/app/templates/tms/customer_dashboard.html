@@ -1,0 +1,40 @@
+{% extends 'tms/base.html' %}
+{% block title %}Customer Dashboard — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div><p class="eyebrow">Customer Command</p><h1>Welcome back, {{ current_user.shipper_profile.company_name or current_user.full_name }}</h1><p class="lede">Manage your transport bookings, documents and account from one operational view.</p></div>
+  <a class="primary-button" href="{{url_for('tms.book_transport')}}">Book Transport <iconify-icon icon="solar:arrow-right-linear"></iconify-icon></a>
+<a class="ghost-button" href="{{ url_for('tms.booking_drafts') }}">Booking drafts</a></section>
+<section class="quick-action-grid">
+  <a href="{{url_for('tms.book_transport')}}"><iconify-icon icon="solar:add-square-linear"></iconify-icon><span>Book Transport</span></a>
+  <a href="{{ url_for('portal_aliases.customer_tracking') }}"><iconify-icon icon="solar:map-point-wave-linear"></iconify-icon><span>Track Shipment</span></a>
+  <a href="/customer/invoices"><iconify-icon icon="solar:bill-list-linear"></iconify-icon><span>View Invoices</span></a>
+  <a href="/customer/complaints"><iconify-icon icon="solar:shield-warning-linear"></iconify-icon><span>Get Support</span></a>
+</section>
+<section class="metric-strip">
+  <article><span>Active Shipments</span><strong>{{bookings|selectattr('status','ne','Delivered')|list|length}}</strong><small>Currently moving or scheduled</small></article>
+  <article><span>Awaiting Quotation</span><strong>{{bookings|selectattr('status','in',['Pending Quotes','Quotes Received','Operations Review','Quotation Sent'])|list|length}}</strong><small>Requests needing a decision</small></article>
+  <article><span>Outstanding Invoices</span><strong>{{ zar(current_user.shipper_profile.credit_used or 0) }}</strong><small>Current customer balance</small></article>
+  <article><span>Available Credit</span><strong>{{zar(current_user.shipper_profile.credit_limit-current_user.shipper_profile.credit_used)}}</strong><small>Approved facility remaining</small></article>
+</section>
+<div class="asym-grid">
+  <section class="panel command-panel-wide">
+    <div class="panel-head"><div><p class="eyebrow">Active Network</p><h2>Current shipments</h2></div><a class="ghost-button" href="/customer/bookings">View all</a></div>
+    <div class="industrial-list">
+      {% for b in bookings[:5] %}
+      <article class="shipment-row">
+        <div><span class="ref-code">{{b.ref}}</span><h3>{{b.route}}</h3><p>{{b.collection_date or 'Collection to be confirmed'}}</p></div>
+        <div><span class="status-badge info">{{b.status}}</span><p>{{zar(b.quoted_value)}}</p></div>
+        {% if b.status not in ('Awaiting Payment', 'Payment Verification Pending') %}<a href="{{ url_for('shipper.shipment_label', ref=b.ref) }}">Print label</a>{% endif %}
+        <a href="/customer/bookings/{{b.ref}}">Open <iconify-icon icon="solar:arrow-right-up-linear"></iconify-icon></a>
+      </article>
+      {% else %}<div class="empty-state"><h3>No shipments yet</h3><p>Start with a transport request and Operations will prepare a quotation.</p></div>{% endfor %}
+    </div>
+  </section>
+  <aside class="panel credit-command-card">
+    <p class="eyebrow">Credit Account</p><h2>Account position</h2>
+    <dl><div><dt>Credit limit</dt><dd>{{zar(current_user.shipper_profile.credit_limit)}}</dd></div><div><dt>Outstanding</dt><dd>{{zar(current_user.shipper_profile.credit_used)}}</dd></div><div><dt>Available</dt><dd>{{zar(current_user.shipper_profile.credit_limit-current_user.shipper_profile.credit_used)}}</dd></div></dl>
+    <a class="ghost-button" href="{{url_for('tms.credit_application')}}">Manage Credit</a>
+  </aside>
+</div>
+{% endblock %}

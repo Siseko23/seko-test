@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Intelligence</p>
+      <h1>Tip Opportunity Finder</h1>
+      <p class="topbar-copy">FreightFlow AI has identified cost-saving opportunities based on your booking patterns and market data.</p>
+    </div>
+    <div class="button-row">
+      <a href="{{ url_for('shipper.ai_insights') }}" class="ghost-button">AI AI Insights</a>
+      <a href="{{ url_for('shipper.health_score') }}" class="primary-button">Chart Health Score</a>
+    </div>
+  </div>
+
+  <!-- Hero savings -->
+  <div class="savings-hero">
+    <p class="eyebrow">Total annual savings identified</p>
+    <div>R {{ "{:,}".format(total_savings) }}</div>
+    <p>Across {{ opportunities | length }} opportunities. Acting on all three saves approximately <strong>R {{ "{:,}".format(total_savings // 12) }}/month</strong>.</p>
+  </div>
+
+  <!-- Opportunities -->
+  <div>
+    <h2>Identified opportunities</h2>
+    <div class="stack">
+      {% for opp in opportunities %}
+      <div class="opp-card {{ opp.urgency | lower }}">
+        <div>
+          <div>
+            <strong>{{ opp.title }}</strong>
+            <span class="urgency-chip urgency-{{ opp.urgency | lower }}">{{ opp.urgency }} priority</span>
+          </div>
+          <span class="saving-pill">Save {{ opp.saving }}/yr</span>
+        </div>
+        <p class="eyebrow">Route: {{ opp.route }}</p>
+        <p>{{ opp.detail }}</p>
+        <div>
+          <div>
+            <div></div>
+          </div>
+          <span>{{ opp.savingPct }}% saving</span>
+          <a href="{{ url_for('shipper.new_booking') }}" class="primary-button">{{ opp.action }} →</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Summary table -->
+  <div class="stat-card">
+    <h3>Summary</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Opportunity</th>
+          <th>Route</th>
+          <th>Annual saving</th>
+          <th>% reduction</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for opp in opportunities %}
+        <tr>
+          <td>{{ opp.title }}</td>
+          <td>{{ opp.route }}</td>
+          <td>{{ opp.saving }}</td>
+          <td>{{ opp.savingPct }}%</td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td colspan="2">Total</td>
+          <td>R {{ "{:,}".format(total_savings) }}</td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

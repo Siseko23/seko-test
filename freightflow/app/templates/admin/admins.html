@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Company administration</p>
+      <h1>Operators & access</h1>
+      <p class="topbar-copy">Manage internal operators by department. Each department has access only to their relevant section. The super admin sees everything.</p>
+    </div>
+  </div>
+
+  <!-- Department access map -->
+  <section class="panel">
+    <div class="panel-head"><h2>Department access permissions</h2></div>
+    <div>
+      {% for dept in departments %}
+      <div>
+        <div>
+          <span>{{ dept.icon }}</span>
+          <strong>{{ dept.name }}</strong>
+        </div>
+        <ul>
+          {% for perm in dept.permissions %}
+          <li>
+            <span>OK</span> {{ perm }}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="grid two-up">
+    <section class="panel">
+      <div class="panel-head"><h2>Add operator account</h2><p>Only the Company Admin can create new internal operators.</p></div>
+      {% if current_admin_role == 'superadmin' %}
+      <form method="POST" action="{{ url_for('admin.add_admin') }}">
+        <div class="form-grid compact-two">
+          <label>Full name<input name="name" placeholder="Operator full name" required/></label>
+          <label>Email address<input name="email" type="email" placeholder="operator@movement.com" required/></label>
+          <label>Department
+            <select name="department" required>
+              <option value="">Select department...</option>
+              {% for dept in departments %}
+              <option value="{{ dept.id }}">{{ dept.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Temporary password<input name="password" type="password" placeholder="Temporary login password" required/></label>
+        </div>
+        <button type="submit" class="primary-button wide-button">Create operator account</button>
+      </form>
+      {% else %}
+      <div class="empty-card">
+        <p class="muted">Only the Company Admin can create new operator accounts.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Active operator accounts</h2></div>
+      <div class="table-like">
+        {% for acc in accounts %}
+        <div class="table-row">
+          <div>
+            <strong>{{ acc.user.full_name }}</strong>
+            <p class="muted">{{ acc.user.email }}</p>
+          </div>
+          <div>
+            <span class="pill">
+              {{ dept_names.get(acc.department, acc.department) }}
+            </span>
+            {% if not acc.is_active %}
+            <span class="pill">Deactivated</span>
+            {% endif %}
+          </div>
+          {% if current_admin_role == 'superadmin' and acc.department != 'superadmin' and acc.is_active %}
+          <form method="POST" action="{{ url_for('admin.deactivate_admin', admin_id=acc.id) }}" onsubmit="return confirm('Deactivate {{ acc.user.full_name }}?')">
+            <button type="submit" class="ghost-button">Deactivate</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

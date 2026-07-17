@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block extra_head %}
+
+{% endblock %}
+{% block content %}
+{% set verified_count = documents | selectattr('status', 'eq', 'Verified') | list | length %}
+{% set total_count = documents | length %}
+{% set expiring_soon = documents | selectattr('days_left', 'ne', None) | selectattr('days_left', 'lt', 90) | list | length %}
+{% set health_pct = ((verified_count / total_count) * 100) | round | int if total_count > 0 else 0 %}
+
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace - Compliance</p>
+      <h1>Compliance health</h1>
+      <p class="topbar-copy">Track your document status, expiry countdowns, and compliance health in one place.</p>
+    </div>
+    <a href="{{ url_for('supplier.documents') }}" class="primary-button">Upload documents →</a>
+  </div>
+
+  <div class="grid two-up">
+
+    <!-- Health score panel -->
+    <div class="stack">
+      <section class="panel">
+        <div class="health-dial">
+          <p class="eyebrow">Compliance health score</p>
+          <div class="health-score {{ 'good' if health_pct >= 80 else 'warning' if health_pct >= 50 else 'bad' }}">
+            {{ health_pct }}<span>%</span>
+          </div>
+          <div>
+            <div></div>
+          </div>
+          <p>
+            {{ verified_count }} of {{ total_count }} documents verified
+            {% if expiring_soon > 0 %} - <strong>{{ expiring_soon }} expiring soon</strong>{% endif %}
+          </p>
+        </div>
+      </section>
+
+      <!-- Summary stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <p class="stat-label">Verified</p>
+          <strong>{{ documents | selectattr('status','eq','Verified') | list | length }}</strong>
+        </div>
+        <div class="stat-card">
+          <p class="stat-label">Pending review</p>
+          <strong>{{ documents | selectattr('status','eq','Pending review') | list | length }}</strong>
+        </div>
+        <div class="stat-card">
+          <p class="stat-label">Action needed</p>
+          <strong>{{ documents | selectattr('status','eq','Awaiting re-upload') | list | length }}</strong>
+        </div>
+      </div>
+
+      <!-- What affects your score -->
+      <section class="panel">
+        <div class="panel-head"><h2>Compliance requirements</h2></div>
+        <div>
+          <div>
+            <span>Valid insurance certificate</span>
+            <strong>
+              {{ 'OK Met' if (documents | selectattr('name','eq','Insurance certificate') | selectattr('status','eq','Verified') | list | length) > 0 else 'x Missing' }}
+            </strong>
+          </div>
+          <div>
+            <span>Valid roadworthy certificate</span>
+            <strong>
+              {{ 'OK Met' if (documents | selectattr('name','eq','Roadworthy certificate') | selectattr('status','eq','Verified') | list | length) > 0 else 'x Missing' }}
+            </strong>
+          </div>
+          <div>
+            <span>Valid operator permit</span>
+            <strong>
+              {{ 'OK Met' if (documents | selectattr('name','eq','Operator permit') | selectattr('status','eq','Verified') | list | length) > 0 else 'x Missing' }}
+            </strong>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Document expiry tracking -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Document expiry tracker</h2>
+        <p>Stay ahead of renewals. Upload updated documents before they expire to avoid booking suspension.</p>
+      </div>
+
+      <div class="stack">
+        {% for doc in documents %}
+        {% set days = doc.days_left %}
+        {% set urgency = 'danger' if days is not none and days < 30 else 'warn' if days is not none and days < 90 else 'safe' %}
+        <div class="doc-row">
+          <div class="doc-icon">
+            {% if urgency == 'danger' %}{% elif urgency == 'warn' %}{% else %}{% endif %}
+          </div>
+          <div>
+            <div>
+              <strong>{{ doc.name }}</strong>
+              {% if days is not none %}
+              <span class="days-badge {{ urgency }}">
+                {% if days < 0 %}EXPIRED {{ (-days) }} days ago
+                {% elif days == 0 %}Expires today!
+                {% else %}{{ days }} days left{% endif %}
+              </span>
+              {% endif %}
+            </div>
+            <p class="muted">
+              Status: <strong>{{ doc.status }}</strong>
+              {% if doc.expiry %} - Expires {{ doc.expiry }}{% endif %}
+            </p>
+            {% if days is not none %}
+            <div class="expiry-bar-wrap">
+              <div class="expiry-bar {{ urgency }}"></div>
+            </div>
+            {% endif %}
+          </div>
+          {% if days is not none and days < 90 %}
+          <a href="{{ url_for('supplier.documents') }}" class="primary-button">
+            {% if days < 0 %}Re-upload{% else %}Renew{% endif %}
+          </a>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="empty-card">
+          <p class="muted">No documents uploaded yet. Upload your compliance documents to activate your account.</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if expiring_soon > 0 %}
+      <div>
+        <strong>Warning Renewal reminder:</strong> {{ expiring_soon }} document{{ 's' if expiring_soon > 1 }} expire within 90 days. Upload renewals now to avoid disruption to your bookings.
+      </div>
+      {% endif %}
+    </section>
+
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace - Reports</p>
+      <h1>Report notifications</h1>
+      <p class="topbar-copy">Notifications sent by FreightFlow admin about cargo reports involving your fleet. Respond to each within 24 hours.</p>
+    </div>
+    {% if unread > 0 %}
+    <div>
+      <span>
+         {{ unread }} unread
+      </span>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="toggle-row">
+    <button class="nav-chip active" onclick="filterN('all',this)">All ({{ notifications|length }})</button>
+    <button class="nav-chip" onclick="filterN('Unread',this)">Unread</button>
+    <button class="nav-chip" onclick="filterN('Read',this)">Read</button>
+    <button class="nav-chip" onclick="filterN('Responded',this)">Responded</button>
+  </div>
+
+  <section class="panel">
+    <div class="table-like" id="notif-list">
+      {% for n in notifications | sort(attribute='sentAt', reverse=True) %}
+      <a href="{{ url_for('supplier.complaint_detail', ref=n.id) }}"
+         class="table-row notif-item"
+         data-status="{{ n.status }}"
+        >
+
+        <div>
+          {% if n.status == 'Unread' %}Alert
+          {% elif n.status == 'Responded' %}OK
+          {% else %}List{% endif %}
+        </div>
+
+        <div>
+          <div>
+            <strong>{{ n.category }}</strong>
+            {% if n.status == 'Unread' %}
+            <span>NEW</span>
+            {% endif %}
+          </div>
+          <p class="muted">Booking {{ n.bookingRef }} &middot; {{ n.id }}</p>
+          <p>
+            {{ n.message[:100] }}{% if n.message|length > 100 %}...{% endif %}
+          </p>
+        </div>
+
+        <div>
+          <p class="muted">{{ n.sentAt }}</p>
+          <p>By {{ n.sentBy }}</p>
+          <span class="pill {% if n.status=='Responded' %}badge{% endif %}">
+            {{ n.status }}
+          </span>
+        </div>
+      </a>
+      {% else %}
+      <div class="empty-card">
+        <p>Inbox</p>
+        <p class="muted">No report notifications yet. FreightFlow admin will notify you here if a cargo report involves your fleet.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>How this works</h2></div>
+    <div>
+      <div>
+        <span>1</span>
+        <div><strong>Shipper raises a report</strong><p class="muted">A shipper reports a cargo issue (damage, shortage, delay) to FreightFlow support.</p></div>
+      </div>
+      <div>
+        <span>2</span>
+        <div><strong>Admin investigates</strong><p class="muted">The FreightFlow support team reviews the case and determines if your fleet is involved.</p></div>
+      </div>
+      <div>
+        <span>3</span>
+        <div><strong>You get notified</strong><p class="muted">A notification appears here and you may be asked to provide documentation or a response.</p></div>
+      </div>
+      <div>
+        <span>4</span>
+        <div><strong>Respond within 24h</strong><p class="muted">Submit your response and any supporting documentation. Late responses may affect your performance score.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterN(val, btn) {
+  document.querySelectorAll('.nav-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.notif-item').forEach(n => {
+    n.style.display = (val === 'all' || n.dataset.status === val) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

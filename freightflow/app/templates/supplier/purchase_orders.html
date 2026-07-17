@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace</p>
+      <h1>Purchase orders</h1>
+      <p class="topbar-copy">PO numbers are created when jobs are accepted. After delivery, upload your invoice against the PO to submit a payout claim.</p>
+    </div>
+  </div>
+
+  <div class="table-like">
+    {% for po in purchase_orders %}
+    <div class="table-row">
+      <div>
+        <strong>{{ po.po_number }}</strong>
+        <p class="muted">{{ po.booking.ref }} - {{ po.booking.route }}</p>
+      </div>
+      <div>
+        <p>R {{ '{:,.0f}'.format(po.net_payable or 0) }}</p>
+        <span class="pill">{{ po.status }}</span>
+      </div>
+      <a href="{{ url_for('supplier.purchase_order_detail', po_id=po.id) }}" class="primary-button">{{ 'Upload invoice' if po.status == 'Invoice Pending' else 'Open claim' }} →</a>
+    </div>
+    {% else %}
+    <p class="muted">No purchase orders yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

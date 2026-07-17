@@ -1,0 +1,93 @@
+{% extends 'tms/base.html' %}
+{% block title %}Book Transport — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head"><div><p class="eyebrow">Customer Booking</p><h1>Book Transport</h1><p class="lede">Tell us what is moving, where it must go, and when it must move.</p></div></section>
+<section class="booking-draft-toolbar"><div><strong id="draftStatus">New booking</strong><small>Changes autosave while you work.</small></div><div><button type="button" class="ghost-button" id="saveDraftButton">Save draft</button><a class="ghost-button" href="{{ url_for('tms.booking_drafts') }}">My drafts{% if drafts %} ({{ drafts|length }}){% endif %}</a></div></section>
+<div class="wizard-shell booking-cargo-first">
+  <nav class="wizard-rail" aria-label="Booking progress">
+    <button type="button" class="wizard-step active" data-step="1"><b>01</b><span>Cargo</span></button>
+    <button type="button" class="wizard-step" data-step="2"><b>02</b><span>Route</span></button>
+    <button type="button" class="wizard-step" data-step="3"><b>03</b><span>Schedule</span></button>
+    <button type="button" class="wizard-step" data-step="4"><b>04</b><span>Review & Book</span></button>
+  </nav>
+  <form method="post" id="bookingWizard" class="wizard-form" novalidate>
+<input type="hidden" name="draft_id" id="draftId" value="{{ draft.id if draft else '' }}"><input type="hidden" name="cargo_items_json" id="cargoItemsJson">
+    <section class="wizard-pane active" data-pane="1">
+      <div class="pane-head"><p class="eyebrow">Step 01</p><h2>Choose cargo</h2><p>Select the cargo type and enter the load information. FreightFlow calculates volume and chargeable weight automatically.</p></div>
+      <div class="cargo-selector">
+        {% for value,label in [('General Freight','General Freight'),('Pallets','Pallets'),('Container','Container'),('Refrigerated','Refrigerated'),('Machinery','Machinery'),('Steel','Steel'),('Dangerous Goods','Dangerous Goods'),('Vehicles','Vehicles'),('Other','Other')] %}
+        <label><input type="radio" name="cargo_type" value="{{ value }}" {% if loop.first %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+      <div id="cargoItems" class="cargo-line-items"></div>
+      <button type="button" class="ghost-button" id="addCargoItem">+ Add another cargo item</button>
+      <div class="dangerous-goods-panel" id="dangerousGoodsPanel" hidden><div class="field"><label>UN number</label><input name="un_number" placeholder="e.g. UN 1203"></div><div class="field"><label>Dangerous-goods class</label><input name="dangerous_goods_class" placeholder="e.g. Class 3"></div><p>Required when any cargo line is marked dangerous goods.</p></div>
+      <div class="load-intelligence">
+        <article><span>Volume</span><strong id="calcVolume">0 m³</strong></article>
+        <article><span>Actual Weight</span><strong id="calcActual">0 kg</strong></article>
+        <article><span>Volumetric Weight</span><strong id="calcVolumetric">0 kg</strong></article>
+        <article><span>Chargeable Weight</span><strong id="calcChargeable">0 kg</strong></article>
+        <article><span>Recommended Equipment</span><strong id="calcEquipment">Pending</strong></article>
+      </div>
+    </section>
+
+    <section class="wizard-pane" data-pane="2">
+      <div class="pane-head"><p class="eyebrow">Step 02</p><h2>Pickup and drop-off</h2><p>Enter the collection and delivery sites and the people FreightFlow should contact.</p></div>
+      <div class="form-grid">
+        <div class="field full"><label>Pickup address</label><input id="collectionAddress" name="collection_address" required autocomplete="off" placeholder="Start typing and select a Google Maps address"><small class="field-help" id="collectionAddressHelp">Select a suggestion to store accurate coordinates.</small><input type="hidden" name="collection_lat" id="collectionLat"><input type="hidden" name="collection_lng" id="collectionLng"><input type="hidden" name="collection_place_id" id="collectionPlaceId"></div>
+        <div class="field"><label>Pickup city</label><input id="collectionCity" name="collection_city" required readonly placeholder="Filled from Google Maps"></div>
+        <div class="field"><label>Pickup province</label><input id="collectionProvince" name="collection_province" readonly placeholder="Filled from Google Maps"></div>
+        <input type="hidden" id="collectionPostal" name="collection_postal_code">
+        <div class="field"><label>Pickup company / site</label><input name="collection_company" placeholder="Company or warehouse name"></div>
+        <div class="field"><label>Pickup contact</label><input name="collection_contact" required></div>
+        <div class="field"><label>Pickup phone</label><input name="collection_phone" type="tel" required></div>
+        <div class="field full"><label>Loading instructions</label><textarea name="loading_instructions" rows="3" placeholder="Bay, gate, forklift or access instructions"></textarea></div>
+        <div class="field full"><label>Drop-off address</label><input id="deliveryAddress" name="delivery_address" required autocomplete="off" placeholder="Start typing and select a Google Maps address"><small class="field-help" id="deliveryAddressHelp">Select a suggestion to store accurate coordinates.</small><input type="hidden" name="delivery_lat" id="deliveryLat"><input type="hidden" name="delivery_lng" id="deliveryLng"><input type="hidden" name="delivery_place_id" id="deliveryPlaceId"></div>
+        <div class="field"><label>Drop-off city</label><input id="deliveryCity" name="delivery_city" required readonly placeholder="Filled from Google Maps"></div>
+        <div class="field"><label>Drop-off province</label><input id="deliveryProvince" name="delivery_province" readonly placeholder="Filled from Google Maps"></div>
+        <input type="hidden" id="deliveryPostal" name="delivery_postal_code">
+        <div class="field"><label>Receiver company / site</label><input name="delivery_company" placeholder="Company or receiving site"></div>
+        <div class="field"><label>Delivery contact</label><input name="delivery_contact" required></div>
+        <div class="field"><label>Delivery phone</label><input name="delivery_phone" type="tel" required></div>
+        <div class="field full"><label>Delivery instructions</label><textarea name="delivery_instructions" rows="3" placeholder="Receiving bay, booking reference or site restrictions"></textarea></div>
+        <div class="field"><label>Route distance</label><input id="distanceKm" type="number" step="0.1" min="1" name="distance_km" readonly required placeholder="Calculated by Google Maps" data-calc><input type="hidden" id="routeDurationMinutes" name="route_duration_minutes"><small class="field-help" id="routeSummary">Select both addresses to calculate distance and ETA.</small></div>
+      </div>
+    </section>
+
+    <section class="wizard-pane" data-pane="3">
+      <div class="pane-head"><p class="eyebrow">Step 03</p><h2>Schedule and commodity requirements</h2><p>Choose the collection window and identify any special handling requirements.</p></div>
+      <div class="form-grid">
+        <div class="field"><label>Pickup date</label><input type="date" name="collection_date" required></div>
+        <div class="field"><label>Pickup time</label><input type="time" name="collection_time" required></div>
+        <div class="field"><label>Delivery date</label><input type="date" name="delivery_date" required></div>
+        <div class="field"><label>Service level</label><select name="service_level"><option>Standard</option><option>Express</option><option>Dedicated</option></select></div>
+      </div>
+      <p class="section-label">Commodity requirements</p>
+      <div class="requirements-grid">
+        {% for name,label in [('is_fragile','Fragile'),('stackable','Stackable'),('refrigerated','Refrigerated'),('dangerous_goods','Dangerous Goods'),('keep_upright','Keep Upright'),('no_double_stack','Do Not Double Stack'),('high_value','High Value'),('waterproof_cover','Waterproof Cover'),('forklift_required','Forklift Required'),('tail_lift_required','Tail Lift Required')] %}
+        <label class="requirement-option"><input type="checkbox" name="{{ name }}" value="1"><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+      <div class="field full"><label>Additional instructions</label><textarea name="notes" rows="5" placeholder="Anything Operations or the driver must know"></textarea></div>
+    </section>
+
+    <section class="wizard-pane" data-pane="4">
+      <div class="pane-head"><p class="eyebrow">Step 04</p><h2>Review and book</h2><p>Confirm the booking information before sending it to Operations.</p></div>
+      <div class="review-grid booking-review-grid">
+        <article class="full"><span>Cargo line items</span><strong id="reviewCargo">No cargo added</strong><div id="reviewCargoLines" class="review-cargo-lines"></div></article>
+        <article><span>Route</span><strong id="reviewRoute">Durban → Johannesburg</strong></article>
+        <article><span>Pickup</span><strong id="reviewPickup">Not selected</strong></article>
+        <article><span>Chargeable Weight</span><strong id="reviewWeight">0 kg</strong></article>
+        <article><span>Equipment</span><strong id="reviewEquipment">Pending</strong></article>
+        <article><span>Requirements</span><strong id="reviewRequirements">None selected</strong></article><article><span>Distance / ETA</span><strong id="reviewDistance">Pending route</strong></article><article><span>Estimated price</span><strong id="reviewPrice">Calculated after submission</strong></article>
+      </div>
+      <div class="submit-command"><iconify-icon icon="solar:box-minimalistic-linear"></iconify-icon><h2>Ready to book?</h2><p>Operations will review capacity and pricing, then send the quotation to your account.</p><button class="primary-button" type="submit">Book Transport <iconify-icon icon="solar:arrow-right-linear"></iconify-icon></button></div>
+    </section>
+    <footer class="wizard-actions"><button type="button" class="ghost-button" id="wizardBack">Back</button><button type="button" class="primary-button" id="wizardNext">Continue</button></footer>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.BOOKING_INITIAL_DATA={{ initial_data|tojson }};</script><script src="{{ url_for('static', filename='js/booking-wizard.js') }}?v=8"></script>
+{% if google_maps_key %}<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_key|urlencode }}&libraries=places&callback=initBookingPlaces"></script>{% endif %}
+{% endblock %}

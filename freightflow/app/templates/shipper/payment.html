@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal</p>
+      <h1>Pay invoice - {{ invoice.invoice_number }}</h1>
+      <p class="topbar-copy">Booking {{ booking.ref }} - {{ booking.route }}</p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Invoice summary</h2></div>
+    {% for label, val in [
+      ('Subtotal', 'R ' + '{:,.0f}'.format(invoice.amount or 0)),
+      ('VAT (15%)', 'R ' + '{:,.0f}'.format(invoice.vat_amount or 0)),
+      ('Total due', 'R ' + '{:,.0f}'.format(invoice.total_amount or 0)),
+      ('Due date', invoice.due_date.strftime('%d %b %Y') if invoice.due_date else '-'),
+    ] %}
+    <div>
+      <span class="muted">{{ label }}</span><strong>{{ val }}</strong>
+    </div>
+    {% endfor %}
+  </section>
+
+  {% if invoice.status == 'Paid' %}
+  <div>
+    <p>OK Paid</p>
+    <p class="muted">Settled {{ invoice.paid_at.strftime('%d %b %Y at %H:%M') if invoice.paid_at else '' }}</p>
+  </div>
+  {% else %}
+  <section class="panel">
+    <div class="panel-head"><h2>Payment method</h2></div>
+    <form method="POST">
+      <div class="form-grid">
+        <label class="form-span">Payment method
+          <select name="method">
+            <option>Instant EFT</option>
+            <option>Card payment</option>
+            <option>Bank transfer</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit" class="primary-button wide-button">Confirm payment of R {{ '{:,.0f}'.format(invoice.total_amount or 0) }}</button>
+      <p class="muted">Demo environment - no real payment is processed.</p>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

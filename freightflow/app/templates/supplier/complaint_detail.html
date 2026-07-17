@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace - Complaints</p>
+      <h1>{{ complaint.ref }}</h1>
+      <p class="topbar-copy">{{ complaint.category }}{% if complaint.booking %} - Booking {{ complaint.booking.ref }}{% endif %}</p>
+    </div>
+    <div>
+      <span>
+        {{ complaint.status }}
+      </span>
+      <a href="{{ url_for('supplier.complaints') }}" class="ghost-button">← Back</a>
+    </div>
+  </div>
+
+  {% if complaint.status == 'Forwarded to Supplier' %}
+  <div>
+    <span>Time</span>
+    <p><strong>Response required.</strong> Please submit your response to this complaint within 4 hours. FreightFlow admin will mediate the resolution.</p>
+  </div>
+  {% endif %}
+
+  <div class="grid two-up">
+
+    <!-- Complaint + response -->
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Complaint details</h2></div>
+        <div>
+          <span>{{ complaint.category }}</span>
+          <span>
+            {{ complaint.priority }} priority
+          </span>
+        </div>
+        <div>
+          {{ complaint.description }}
+        </div>
+        <p class="muted">
+          Forwarded by FreightFlow admin on {{ complaint.forwarded_at.strftime('%d %b %Y at %H:%M') if complaint.forwarded_at else '-' }}
+        </p>
+        <div>
+          <p>Info The shipper has been advised not to contact you directly. All communication is mediated by FreightFlow. Please provide a factual, professional response.</p>
+        </div>
+      </section>
+
+      <!-- Response form or existing response -->
+      {% if complaint.status == 'Forwarded to Supplier' %}
+      <section class="panel">
+        <div class="panel-head"><h2>Your response</h2></div>
+        <form method="POST">
+          <label>
+            <span>Provide your account of events <span>*</span></span>
+            <textarea name="supplier_response" rows="7" placeholder="Explain what happened from your side. Include: timeline of events, any evidence you can reference (POD, photos, driver logs), the reason for any delay or issue, and steps taken or proposed to resolve." required></textarea>
+          </label>
+          <p class="muted">Your response will be reviewed by the FreightFlow admin team, who will then mediate the resolution with the shipper.</p>
+          <button type="submit" class="primary-button wide-button">Submit response</button>
+        </form>
+      </section>
+
+      {% elif complaint.supplier_response %}
+      <section class="panel">
+        <div class="panel-head"><h2>Your submitted response</h2></div>
+        <div>
+          {{ complaint.supplier_response }}
+        </div>
+        <p class="muted">
+          Submitted {{ complaint.supplier_responded_at.strftime('%d %b %Y at %H:%M') if complaint.supplier_responded_at else '-' }}. FreightFlow admin is reviewing your response.
+        </p>
+      </section>
+      {% endif %}
+
+      {% if complaint.status in ('Resolved','Closed') and complaint.resolution_notes %}
+      <section class="panel">
+        <div class="panel-head"><h2>OK Resolution</h2></div>
+        <p>{{ complaint.resolution_notes }}</p>
+        {% if complaint.resolved_at %}
+        <p class="muted">Resolved {{ complaint.resolved_at.strftime('%d %b %Y at %H:%M') }}</p>
+        {% endif %}
+      </section>
+      {% endif %}
+    </div>
+
+    <!-- Sidebar -->
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Summary</h2></div>
+        <div>
+          {% set rows = [
+            ('Reference', complaint.ref),
+            ('Category', complaint.category),
+            ('Priority', complaint.priority),
+            ('Status', complaint.status),
+            ('Submitted', complaint.created_at.strftime('%d %b %Y')),
+          ] %}
+          {% for label, val in rows %}
+          <div>
+            <span class="muted">{{ label }}</span><strong>{{ val }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      {% if complaint.booking %}
+      <section class="panel">
+        <div class="panel-head"><h2>Linked booking</h2></div>
+        {% set b = complaint.booking %}
+        <div>
+          {% for label, val in [('Ref', b.ref), ('Route', b.route or '-'), ('Status', b.status), ('Date', b.collection_date|string if b.collection_date else '-')] %}
+          <div>
+            <span class="muted">{{ label }}</span><strong>{{ val }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <div>
+        <p>FreightFlow support</p>
+        <p class="muted">Questions about this complaint?</p>
+        <p class="muted">Email: <a href="mailto:support@freightflow.co.za">support@freightflow.co.za</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

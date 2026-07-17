@@ -1,0 +1,109 @@
+{% extends 'tms/base.html' %}
+{% block title %}Track {{ booking.ref }} — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div>
+    <p class="eyebrow">Shipment Tracking</p>
+    <h1>{{ booking.ref }}</h1>
+    <p class="lede">{{ booking.collection_city or 'Pickup' }} → {{ booking.delivery_city or 'Delivery' }}</p>
+  </div>
+  <div class="tracking-head-actions">
+    <span id="tracking-stage" class="status-badge {% if booking.status in ('Delivered','Closed') %}success{% else %}info{% endif %}">{{ stage }}</span>
+    <a class="ghost-button" href="{{ url_for('shipper.tracking_index') }}">All Tracking</a>
+  </div>
+</section>
+
+{% if delay %}<div id="delay-message" class="tracking-delay tracking-delay-page"><iconify-icon icon="solar:danger-triangle-linear"></iconify-icon><span>{{ delay }}</span></div>{% else %}<div id="delay-message" hidden></div>{% endif %}
+
+<section class="tracking-hero-grid">
+  <div class="panel tracking-map-card">
+    <div class="panel-head">
+      <div><p class="eyebrow">Route View</p><h2>Shipment journey</h2></div>
+      <span id="tracking-connection" class="status-badge info">Connecting</span>
+    </div>
+    <div id="customerTrackingMap" class="map-panel tracking-customer-map" aria-label="Shipment route map"></div>
+    <div class="tracking-map-fallback" id="mapFallback">
+      <div><span>Pickup</span><strong>{{ booking.collection_address or booking.collection_city }}</strong></div>
+      <iconify-icon icon="solar:arrow-right-linear"></iconify-icon>
+      <div><span>Delivery</span><strong>{{ booking.delivery_address or booking.delivery_city }}</strong></div>
+    </div>
+    <p class="tracking-privacy-note"><iconify-icon icon="solar:shield-check-linear"></iconify-icon> Customer tracking shows your shipment only. Driver speed and internal fleet activity remain private.</p>
+  </div>
+  <aside class="panel tracking-summary-card">
+    <p class="eyebrow">Live Summary</p>
+    <h2 id="summary-stage">{{ stage }}</h2>
+    <div class="tracking-progress tracking-progress-large" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress }}"><span id="progress-bar" style="width: {{ progress }}%"></span></div>
+    <dl>
+      <div><dt>Estimated arrival</dt><dd id="tracking-eta">{{ eta }}</dd></div>
+      <div><dt>Last update</dt><dd id="tracking-last-seen">{{ last_seen.strftime('%d %b %Y, %H:%M') if last_seen else 'Awaiting driver update' }}</dd></div>
+      <div><dt>Current status</dt><dd>{{ booking.status }}</dd></div>
+      <div><dt>Cargo</dt><dd>{{ booking.pieces or 0 }} unit{{ '' if booking.pieces == 1 else 's' }} · {{ booking.commodity or 'Freight' }}</dd></div>
+    </dl>
+    <div class="tracking-summary-actions">
+      <a class="primary-button" href="{{ url_for('shipper.shipment_documents', ref=booking.ref) }}">View Documents</a>
+      <a class="ghost-button" href="{{ url_for('shipper.complaints_new', booking_ref=booking.ref) if false else url_for('shipper.complaints') }}">Get Support</a>
+    </div>
+  </aside>
+</section>
+
+<section class="panel tracking-milestone-panel">
+  <div class="panel-head"><div><p class="eyebrow">Milestones</p><h2>Shipment timeline</h2></div></div>
+  <div class="customer-milestone-list">
+    {% for item in milestones %}
+    <article class="customer-milestone {% if item.done %}done{% elif item.active %}active{% endif %}">
+      <span class="customer-milestone-marker"><iconify-icon icon="{% if item.done %}solar:check-circle-linear{% elif item.active %}solar:map-arrow-right-linear{% else %}solar:clock-circle-linear{% endif %}"></iconify-icon></span>
+      <div><h3>{{ item.label }}</h3>{% if item.time %}<time>{{ item.time.strftime('%d %b %Y, %H:%M') }}</time>{% else %}<span>Pending</span>{% endif %}{% if item.note %}<p>{{ item.note }}</p>{% endif %}</div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="tracking-route-details">
+  <article class="panel"><p class="eyebrow">Collection</p><h2>{{ booking.collection_city or 'Pickup' }}</h2><p>{{ booking.collection_address }}</p><small>{{ booking.collection_date.strftime('%d %b %Y') if booking.collection_date else 'Date to be confirmed' }}</small></article>
+  <article class="panel"><p class="eyebrow">Delivery</p><h2>{{ booking.delivery_city or 'Delivery' }}</h2><p>{{ booking.delivery_address }}</p><small>{{ booking.delivery_date.strftime('%d %b %Y') if booking.delivery_date else 'Date to be confirmed' }}</small></article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const trackingRef = {{ booking.ref|tojson }};
+const endpoint = {{ url_for('shipper.customer_tracking_api', ref=booking.ref)|tojson }};
+let map, driverMarker, routeLine;
+const initialRoute = {
+  pickup: {lat: {{ booking.collection_lat|tojson }}, lng: {{ booking.collection_lng|tojson }}},
+  delivery: {lat: {{ booking.delivery_lat|tojson }}, lng: {{ booking.delivery_lng|tojson }}},
+  current: {lat: {{ ((session.last_lat if session and session.last_lat is not none else booking.gps_lat)|tojson) }}, lng: {{ ((session.last_lng if session and session.last_lng is not none else booking.gps_lng)|tojson) }}}
+};
+function initCustomerTrackingMap(){
+  const valid = p => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
+  if(!window.google || !valid(initialRoute.pickup) || !valid(initialRoute.delivery)) return;
+  document.getElementById('mapFallback').hidden = true;
+  const pickup = {lat:Number(initialRoute.pickup.lat),lng:Number(initialRoute.pickup.lng)};
+  const delivery = {lat:Number(initialRoute.delivery.lat),lng:Number(initialRoute.delivery.lng)};
+  map = new google.maps.Map(document.getElementById('customerTrackingMap'), {mapTypeControl:false,streetViewControl:false,fullscreenControl:false,styles:[{featureType:'poi',stylers:[{visibility:'off'}]},{elementType:'geometry',stylers:[{saturation:-100}]}]});
+  const bounds = new google.maps.LatLngBounds(); bounds.extend(pickup); bounds.extend(delivery);
+  new google.maps.Marker({position:pickup,map,label:'P',title:'Collection'});
+  new google.maps.Marker({position:delivery,map,label:'D',title:'Delivery'});
+  routeLine = new google.maps.Polyline({path:[pickup,delivery],map,strokeColor:'#B91C1C',strokeOpacity:.85,strokeWeight:4});
+  if(valid(initialRoute.current)){ const current={lat:Number(initialRoute.current.lat),lng:Number(initialRoute.current.lng)}; driverMarker=new google.maps.Marker({position:current,map,title:'Current shipment position'}); bounds.extend(current); }
+  map.fitBounds(bounds,60);
+}
+function updateUI(data){
+  document.getElementById('tracking-stage').textContent=data.stage;
+  document.getElementById('summary-stage').textContent=data.stage;
+  document.getElementById('progress-bar').style.width=`${data.progress}%`;
+  document.getElementById('tracking-eta').textContent=data.eta || 'To be confirmed';
+  document.getElementById('tracking-last-seen').textContent=data.last_seen ? new Date(data.last_seen).toLocaleString() : 'Awaiting driver update';
+  const delay=document.getElementById('delay-message');
+  if(data.delay){ delay.hidden=false; delay.className='tracking-delay tracking-delay-page'; delay.innerHTML=`<iconify-icon icon="solar:danger-triangle-linear"></iconify-icon><span>${data.delay}</span>`; } else { delay.hidden=true; }
+  if(map && data.lat != null && data.lng != null){ const pos={lat:Number(data.lat),lng:Number(data.lng)}; if(!driverMarker) driverMarker=new google.maps.Marker({position:pos,map,title:'Current shipment position'}); else driverMarker.setPosition(pos); }
+  document.getElementById('tracking-connection').textContent='Updated';
+}
+async function refreshTracking(){
+  try{ const response=await fetch(endpoint,{headers:{'Accept':'application/json'}}); if(!response.ok) throw new Error('Tracking unavailable'); updateUI(await response.json()); }
+  catch(error){ document.getElementById('tracking-connection').textContent='Reconnecting'; }
+}
+refreshTracking(); setInterval(refreshTracking,15000);
+</script>
+{% if google_maps_key %}<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_key }}&callback=initCustomerTrackingMap" async defer></script>{% endif %}
+{% endblock %}

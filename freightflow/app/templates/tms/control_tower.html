@@ -1,0 +1,29 @@
+{% extends 'tms/base.html' %}
+{% block title %}Operations Control Tower — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div><p class="eyebrow">Operations Command</p><h1>Control Tower</h1><p class="lede">One logistics company. Every job, asset and operational exception in one view.</p></div>
+  <a class="primary-button" href="{{url_for('tms.live_map')}}">Open Live Map <iconify-icon icon="solar:arrow-right-up-linear"></iconify-icon></a>
+</section>
+<section class="metric-strip metric-strip-six">
+  <article><span>Total Horses</span><strong>{{vehicles|length}}</strong><small>Registered powered units</small></article>
+  <article><span>Available</span><strong>{{vehicles|selectattr('availability','equalto','Available')|list|length}}</strong><small>Ready for dispatch</small></article>
+  <article><span>On Road</span><strong>{{active|length}}</strong><small>Active GPS-linked trips</small></article>
+  <article><span>Reserved</span><strong>{{bookings|selectattr('status','equalto','Dispatch Planning')|list|length}}</strong><small>Capacity committed</small></article>
+  <article><span>Maintenance</span><strong>{{vehicles|selectattr('availability','equalto','Maintenance')|list|length}}</strong><small>Unavailable assets</small></article>
+  <article><span>Open Complaints</span><strong>{{complaints}}</strong><small>Cases needing attention</small></article>
+</section>
+<div class="operations-grid">
+  <section class="panel operations-inbox">
+    <div class="panel-head"><div><p class="eyebrow">Priority Queue</p><h2>Operations Inbox</h2></div><a class="ghost-button" href="{{ url_for('tms.operations_inbox') }}">View all {{tasks|length}}</a></div>
+    <div class="industrial-list">
+      {% for t in tasks %}<article class="action-row"><span class="priority-bar {{'critical' if t.priority in ['Critical','High'] else 'warning'}}"></span><div><h3><a href="{{ t.url }}">{{t.title}}</a></h3><p>{{t.category}} · {{t.detail}}</p></div><span class="status-badge {{'critical' if t.priority in ['Critical','High'] else 'warning'}}">{{t.priority}}</span></article>{% else %}<div class="empty-state"><h3>Command queue clear</h3><p>No urgent operational actions are waiting.</p></div>{% endfor %}
+    </div>
+  </section>
+  <aside class="panel capacity-panel"><p class="eyebrow">Usable Capacity</p><h2>Capacity now</h2><dl><div><dt>Horses</dt><dd>{{vehicles|selectattr('availability','equalto','Available')|list|length}} / {{vehicles|length}}</dd></div><div><dt>Trailers</dt><dd>{{trailers|selectattr('status','equalto','Available')|list|length}} / {{trailers|length}}</dd></div><div><dt>Drivers</dt><dd>{{drivers|selectattr('status','equalto','Active')|list|length}} / {{drivers|length}}</dd></div><div><dt>Live GPS</dt><dd>{{sessions|length}}</dd></div></dl><a class="ghost-button" href="/operations/capacity">Open Capacity</a></aside>
+  <section class="panel jobs-command-table">
+    <div class="panel-head"><div><p class="eyebrow">Customer Jobs</p><h2>Network workload</h2></div><a class="ghost-button" href="/operations/jobs">All jobs</a></div>
+    <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Route</th><th>Load Intelligence</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for b in bookings %}<tr><td><strong>{{b.ref}}</strong></td><td>{{b.shipper.company_name}}</td><td>{{b.route}}</td><td>{% if b.intelligence %}{{'%.1f'|format(b.intelligence.volume_m3)}} m³ · {{'%.0f'|format(b.intelligence.chargeable_weight_kg)}} kg · {{b.intelligence.recommended_trailer}}{% else %}Awaiting calculation{% endif %}</td><td><span class="status-badge info">{{b.status}}</span></td><td><a class="table-action" href="{{url_for('tms.operations_booking',ref=b.ref)}}">Review</a></td></tr>{% endfor %}</tbody></table></div>
+  </section>
+</div>
+{% endblock %}

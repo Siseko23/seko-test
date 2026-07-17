@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - <a href="{{ url_for('admin.shipping_agents') }}">Shipping agents</a> - {{ agent.id }}</p>
+      <h1>{{ agent.company }}</h1>
+      <p class="topbar-copy">{{ agent.city }} &middot; Contact: {{ agent.contactName }} &middot; Registered {{ agent.registeredAt }}</p>
+    </div>
+    <div>
+      {% if agent.status == 'Pending approval' %}
+      <form method="POST" action="{{ url_for('admin.approve_shipping_agent', aid=agent.id) }}">
+        <button type="submit" class="primary-button">OK Approve agent</button>
+      </form>
+      {% elif agent.status == 'Active' %}
+      <form method="POST" action="{{ url_for('admin.suspend_shipping_agent', aid=agent.id) }}">
+        <button type="submit" class="primary-button">Suspend</button>
+      </form>
+      {% elif agent.status == 'Suspended' %}
+      <form method="POST" action="{{ url_for('admin.reinstate_shipping_agent', aid=agent.id) }}">
+        <button type="submit" class="primary-button">Reinstate</button>
+      </form>
+      {% endif %}
+      <span class="pill {% if agent.status=='Active' %}badge{% endif %}"
+       >
+        {{ agent.status }}
+      </span>
+    </div>
+  </div>
+
+  <div class="grid two-up">
+
+    <!-- Left: containers + cargo units -->
+    <div class="stack">
+
+      <!-- Containers -->
+      <section class="panel">
+        <div class="panel-head"><h2>Ship Containers</h2><p>{{ agent.containers|length }} types on offer</p></div>
+        {% if agent.containers %}
+        <div class="stack">
+          {% for c in agent.containers %}
+          <div>
+            <div>
+              <strong>{{ c.type }}</strong>
+              <p class="muted">{{ c.teu }} TEU &middot; Max {{ "{:,.0f}".format(c.maxPayloadKg) }} kg (SA road) &middot; {{ c.cbm }} CBM</p>
+            </div>
+            <div>
+              <p><strong>{{ c.available }}</strong> available</p>
+              <p class="muted">R {{ "{:,.0f}".format(c.dailyRateR) }}/day</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">No containers listed yet.</p>
+        {% endif %}
+      </section>
+
+      <!-- Pallets & Boxes -->
+      <section class="panel">
+        <div class="panel-head"><h2>Cargo Pallets &amp; boxes</h2><p>{{ agent.units|length }} unit types</p></div>
+        {% if agent.units %}
+        <div class="stack">
+          {% for u in agent.units %}
+          <div>
+            <div>
+              {% if 'Pallet' in u.type %}Container{% else %}Cargo{% endif %}
+            </div>
+            <div>
+              <strong>{{ u.type }}</strong>
+              <p class="muted">{{ u.dims }} &middot; Max {{ u.maxKg }} kg</p>
+            </div>
+            <div>
+              <p><strong>{{ u.available }}</strong> available</p>
+              <p class="muted">R {{ "{:,.0f}".format(u.ratePerUnitR) }}/unit</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">No cargo units listed yet.</p>
+        {% endif %}
+      </section>
+
+    </div>
+
+    <!-- Right: company details + services -->
+    <div class="stack">
+
+      <section class="panel">
+        <div class="panel-head"><h2>Company details</h2></div>
+        <div class="stack">
+          <div class="summary-row"><span>Agent ID</span><strong>{{ agent.id }}</strong></div>
+          <div class="summary-row"><span>Company</span><strong>{{ agent.company }}</strong></div>
+          <div class="summary-row"><span>Contact person</span><strong>{{ agent.contactName }}</strong></div>
+          <div class="summary-row"><span>Email</span><strong>{{ agent.email }}</strong></div>
+          <div class="summary-row"><span>Phone</span><strong>{{ agent.phone }}</strong></div>
+          <div class="summary-row"><span>City</span><strong>{{ agent.city }}</strong></div>
+          <div class="summary-row"><span>VAT number</span>
+            {% if agent.vatNo %}<strong>{{ agent.vatNo }}</strong>{% else %}<span class="muted">Not provided</span>{% endif %}
+          </div>
+          <div class="summary-row"><span>Registered</span><strong>{{ agent.registeredAt }}</strong></div>
+          <div class="summary-row"><span>Status</span>
+            <span class="pill {% if agent.status=='Active' %}badge{% endif %}"
+             >
+              {{ agent.status }}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Services offered</h2></div>
+        <div>
+          {% for s in agent.services %}
+          <span>{{ s }}</span>
+          {% endfor %}
+        </div>
+        <div>
+          <p><strong>FCL</strong> - Full Container Load: entire container for one shipper</p>
+          <p><strong>LCL</strong> - Less than Container Load: shared container space</p>
+          <p><strong>Groupage</strong> - Consolidating multiple small shipments</p>
+          <p><strong>Airfreight</strong> - Air cargo pallets and priority shipments</p>
+          <p><strong>Break Bulk</strong> - Non-containerised cargo shipped individually</p>
+        </div>
+      </section>
+
+      {% if agent.status == 'Pending approval' %}
+      <section class="panel">
+        <div class="panel-head"><h2>Warning Approval required</h2></div>
+        <p class="muted">This shipping agent is awaiting admin approval before they can be visible to shippers and suppliers on the platform.</p>
+        <p class="muted">Before approving, verify: company registration, VAT number (if applicable), contact details, and that container / unit rates are competitive and accurate.</p>
+        <form method="POST" action="{{ url_for('admin.approve_shipping_agent', aid=agent.id) }}">
+          <button type="submit" class="primary-button">OK Approve and activate</button>
+        </form>
+      </section>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% endblock %}

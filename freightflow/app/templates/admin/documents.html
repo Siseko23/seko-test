@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block content %}
+
+
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Compliance</p>
+      <h1>Document vault</h1>
+      <p class="topbar-copy">Select a supplier to review their compliance documents, expiry dates, and verification status.</p>
+    </div>
+    {% if pending_count %}
+    <span>Warning {{ pending_count }} pending review</span>
+    {% endif %}
+  </div>
+
+  <div class="grid two-up">
+
+    {# -- LEFT: SUPPLIER LIST -- #}
+    <section class="panel">
+      <div class="panel-head"><h2>Suppliers</h2><p>{{ supplier_stats|length }} registered</p></div>
+      <div>
+        <input type="text" id="supSearch" placeholder="Search suppliers..."
+               oninput="filterSuppliers(this.value)"
+              />
+      </div>
+      <div id="supList">
+        {% for s in supplier_stats %}
+        <a href="{{ url_for('admin.documents', supplier_id=s.id) }}"
+           class="sup-card {% if supplier_id == s.id %}selected{% endif %}"
+           data-name="{{ s.name|lower }}">
+          <div class="sup-avatar">Company</div>
+          <div>
+            <p>{{ s.name }}</p>
+            <div>
+              {% if s.pending %}<span class="pill pill-pending">{{ s.pending }} pending</span>{% endif %}
+              {% if s.expiring %}<span class="pill">{{ s.expiring }} expiring</span>{% endif %}
+              {% if s.expired %}<span class="pill">{{ s.expired }} expired</span>{% endif %}
+              {% if s.verified and not s.pending and not s.expiring and not s.expired %}
+              <span class="pill pill-verified">{{ s.verified }} verified</span>{% endif %}
+              {% if not s.total %}<span>No docs uploaded</span>{% endif %}
+            </div>
+          </div>
+          <span>{{ s.total }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    {# -- RIGHT: DOCUMENT DETAIL -- #}
+    <div class="stack">
+      {% if selected_supplier %}
+
+      {# Header #}
+      <section class="panel">
+        <div>
+          <div class="sup-avatar">Company</div>
+          <div>
+            <h2>{{ selected_supplier.company_name }}</h2>
+            <p class="muted">
+              Status: <strong>{{ selected_supplier.status }}</strong>
+              &nbsp;-&nbsp; {{ documents|length }} document{{ 's' if documents|length != 1 }}
+            </p>
+          </div>
+          <div>
+            <a href="{{ url_for('admin.doc_requests') }}" class="ghost-button">Message Request document</a>
+          </div>
+        </div>
+      </section>
+
+      {# Summary badges #}
+      {% set verified_docs = documents|selectattr('status','equalto','Verified')|list %}
+      {% set pending_docs  = documents|selectattr('status','equalto','Pending review')|list %}
+      {% set reupload_docs = documents|selectattr('status','equalto','Awaiting re-upload')|list %}
+      <div>
+        <span class="pill pill-verified">OK {{ verified_docs|length }} verified</span>
+        {% if pending_docs %}<span class="pill pill-pending">Pending {{ pending_docs|length }} pending review</span>{% endif %}
+        {% if reupload_docs %}<span class="pill pill-reupload">Warning {{ reupload_docs|length }} re-upload requested</span>{% endif %}
+      </div>
+
+      {# Document list #}
+      <section class="panel">
+        <div class="panel-head"><h2>Documents</h2></div>
+
+        {% if documents %}
+        {% for d in documents %}
+        <div class="doc-row">
+          {# Icon #}
+          <div>
+            {% if 'Insurance' in d.name %}Shield
+            {% elif 'Roadworthy' in d.name %}Truck
+            {% elif 'Operator' in d.name or 'Permit' in d.name %}List
+            {% else %}Doc{% endif %}
+          </div>
+
+          {# Meta #}
+          <div>
+            <div>
+              <strong>{{ d.name }}</strong>
+              <span class="pill {% if d.status=='Verified' %}pill-verified{% elif d.status=='Pending review' %}pill-pending{% else %}pill-reupload{% endif %}">
+                {{ d.status }}
+              </span>
+            </div>
+            <p>
+              Uploaded {{ d.uploaded_at.strftime('%d %b %Y') if d.uploaded_at else '-' }}
+              {% if d.verified_at %} - Verified {{ d.verified_at.strftime('%d %b %Y') }}{% endif %}
+            </p>
+
+            {# Expiry row #}
+            {% if d.expiry_date %}
+            <p>
+              Expires: <strong>{{ d.expiry_date.strftime('%d %b %Y') }}</strong>
+              &nbsp;-&nbsp;
+              {% set days = d.days_to_expiry %}
+              {% if days is none %}
+                <span class="muted">No expiry</span>
+              {% elif days < 0 %}
+                <span class="expiry-danger">Warning Expired {{ (-days)|abs }} days ago</span>
+              {% elif days <= 14 %}
+                <span class="expiry-danger"> {{ days }} days left</span>
+              {% elif days <= 30 %}
+                <span class="expiry-warn"> {{ days }} days left</span>
+              {% else %}
+                <span class="expiry-ok">OK {{ days }} days left</span>
+              {% endif %}
+            </p>
+            {% else %}
+            <p>No expiry date set</p>
+            {% endif %}
+
+            {% if d.rejection_reason %}
+            <p>Rejection note: {{ d.rejection_reason }}</p>
+            {% endif %}
+          </div>
+
+          {# Actions #}
+          <div>
+            <a href="{{ url_for('admin.download_document', doc_id=d.id) }}" class="ghost-button">View</a>
+            {% if d.status == 'Pending review' %}
+            <form method="POST" action="{{ url_for('admin.verify_document', doc_id=d.id) }}">
+              <input type="hidden" name="next" value="{{ url_for('admin.documents', supplier_id=selected_supplier.id) }}">
+              <button type="submit" class="primary-button">OK Verify</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.reject_document', doc_id=d.id) }}"
+                  onsubmit="return promptRejection(this)">
+              <input type="hidden" name="reason" id="reason-{{ d.id }}" value="">
+              <input type="hidden" name="next" value="{{ url_for('admin.documents', supplier_id=selected_supplier.id) }}">
+              <button type="submit" class="ghost-button">X Reject</button>
+            </form>
+            {% elif d.status == 'Verified' %}
+            <span>OK Verified</span>
+            {% elif d.status == 'Awaiting re-upload' %}
+            <span>Pending Awaiting<br>re-upload</span>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+        {% else %}
+        <div>
+          <p></p>
+          <p>No documents uploaded yet.</p>
+          <a href="{{ url_for('admin.doc_requests') }}" class="ghost-button">Request documents from this supplier</a>
+        </div>
+        {% endif %}
+      </section>
+
+      {% else %}
+      {# No supplier selected yet #}
+      <section class="panel">
+        <p>Back</p>
+        <h2>Select a supplier</h2>
+        <p class="muted">Choose a supplier from the list to view their compliance documents, verification status, and expiry dates.</p>
+        {% if pending_count %}
+        <p>{{ pending_count }} document{{ 's' if pending_count != 1 }} awaiting review across all suppliers.</p>
+        {% endif %}
+      </section>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+<script>
+function filterSuppliers(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('#supList .sup-card').forEach(function(card) {
+    card.style.display = card.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+function promptRejection(form) {
+  var docId = form.querySelector('[id^="reason-"]').id.replace('reason-','');
+  var reason = prompt('Rejection reason (shown to supplier):');
+  if (!reason) return false;
+  document.getElementById('reason-' + docId).value = reason;
+  return true;
+}
+</script>
+{% endblock %}

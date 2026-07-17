@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace</p>
+      <h1>Driver management</h1>
+      <p class="topbar-copy">Add drivers and generate their login credentials for the driver platform. Drivers are managed separately from vehicles. Assign the driver and vehicle together only when dispatching a specific job.</p>
+    </div>
+  </div>
+
+  <div class="grid two-up">
+    <section class="panel">
+      <div class="panel-head"><h2>Add new driver</h2>
+        <p>Create a driver account. The driver receives a PIN for the driver platform; jobs and vehicles are assigned later per booking from Dispatch.</p>
+      </div>
+      <form method="POST" action="{{ url_for('supplier.add_driver') }}">
+        <div class="form-grid compact-two">
+          <label>Full name<input name="name" placeholder="e.g. Sipho Dlamini" required/></label>
+          <label>SA ID number<input name="id_number" placeholder="13-digit ID number" required/></label>
+          <label>Phone number<input name="phone" placeholder="+27 8x xxx xxxx" required/></label>
+          <label>Email (optional)<input name="email" type="email" placeholder="driver@email.com"/></label>
+          <label>License number<input name="licenseNo" placeholder="e.g. KZN-2891-A" required/></label>
+          <label>License type
+            <select name="license_code">
+              <option>Code 14 (EC) - Articulated</option>
+              <option>Code 10 (C) - Rigid truck</option>
+              <option>Code 8 (B) - Light motor vehicle</option>
+            </select>
+          </label>
+          <label>License expiry date<input name="license_expiry" type="date" required/></label>
+          <label class="form-span">Driver login PIN (4 digits)
+            <input name="pin" type="password" maxlength="4" minlength="4" placeholder="4-digit PIN the driver will use to log in" required/>
+          </label>
+        </div>
+
+        <div>
+          <p>Shield Vetting &amp; Compliance</p>
+          <div class="form-grid compact-two">
+            <label>Criminal clearance date<input name="criminal_clearance_date" type="date"/></label>
+            <label>Criminal clearance status
+              <select name="criminal_clearance_status">
+                <option value="Pending">Pending</option>
+                <option value="Cleared">Cleared</option>
+                <option value="Failed">Failed</option>
+              </select>
+            </label>
+            <label>PDP (Prof. Driving Permit) expiry<input name="pdp_expiry" type="date"/></label>
+            <label>Vetting status
+              <select name="vetting_status">
+                <option value="Pending">Pending</option>
+                <option value="Vetted">Vetted OK</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </label>
+          </div>
+          <p>Vetting status is visible to shippers on every booking confirmation. Vetted drivers increase shipper confidence and platform ranking.</p>
+        </div>
+
+        <div>
+          <p><strong>Key How driver login works:</strong> The driver uses their phone number + this PIN to log into the driver platform. Vehicle and shipment details are pushed to them only after a supplier dispatches a specific job. Share the PIN securely with the driver - it can be changed from this page at any time.</p>
+        </div>
+        <button type="submit" class="primary-button wide-button">Create driver account</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Your drivers</h2></div>
+      <div class="table-like">
+        {% for d in drivers %}
+        <div class="table-row">
+          <div>
+            <strong>{{ d.name }}</strong>
+            <p class="muted">{{ d.phone }}</p>
+            <p><strong>Driver app:</strong> {{ d.loginEmail or 'Account not created' }}</p>
+            <p class="muted">Demo password: driver123</p>
+            <p>{{ d.licenseType }}</p>
+          </div>
+          <div>
+            <p>Dispatch model</p>
+            <p>Driver assigned per job</p>
+            <p>Choose this driver with any available eligible vehicle on the Dispatch board.</p>
+            <p>
+              Lic expires: {{ d.licenseExpiry }}
+            </p>
+          </div>
+          <div>
+            <span class="pill {% if d.status=='Active' %}badge{% endif %}"
+             >
+              {{ d.status }}
+            </span>
+            <span>
+              {% if d.vettingStatus=='Vetted' %}OK {% elif d.vettingStatus=='Rejected' %}X {% else %}Pending {% endif %}{{ d.vettingStatus or 'Pending' }}
+            </span>
+            <form method="POST" action="{{ url_for('supplier.reset_driver_pin', driver_id=d.id) }}">
+              <button type="submit" class="ghost-button">Reset PIN</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

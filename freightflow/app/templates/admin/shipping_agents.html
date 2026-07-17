@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Shipping agents</p>
+      <h1>Shipping agents</h1>
+      <p class="topbar-copy">Manage registered shipping agent companies. Agents offer containers, pallets, and boxes for coordinated shipments. Approve, suspend, or review their available units.</p>
+    </div>
+    <a href="{{ url_for('admin.shipping_agent_add') }}" class="primary-button">+ Add agent</a>
+  </div>
+
+  <div class="toggle-row">
+    <button class="nav-chip active" onclick="filterA('all',this)">All ({{ agents|length }})</button>
+    <button class="nav-chip" onclick="filterA('Active',this)">Active</button>
+    <button class="nav-chip" onclick="filterA('Pending approval',this)">Pending approval</button>
+    <button class="nav-chip" onclick="filterA('Suspended',this)">Suspended</button>
+  </div>
+
+  <!-- Summary cards -->
+  <div>
+    {% set active_count = agents | selectattr('status','eq','Active') | list | length %}
+    {% set pending_count = agents | selectattr('status','eq','Pending approval') | list | length %}
+    {% set container_total = namespace(v=0) %}
+    {% set pallet_total = namespace(v=0) %}
+    {% for a in agents %}
+      {% for c in a.containers %}{% set container_total.v = container_total.v + c.available %}{% endfor %}
+      {% for u in a.units %}{% if 'Pallet' in u.type %}{% set pallet_total.v = pallet_total.v + u.available %}{% endif %}{% endfor %}
+    {% endfor %}
+    <div class="panel">
+      <p>{{ active_count }}</p>
+      <p class="muted">Active agents</p>
+    </div>
+    <div class="panel">
+      <p>{{ pending_count }}</p>
+      <p class="muted">Awaiting approval</p>
+    </div>
+    <div class="panel">
+      <p>{{ container_total.v }}</p>
+      <p class="muted">Containers available</p>
+    </div>
+    <div class="panel">
+      <p>{{ pallet_total.v }}</p>
+      <p class="muted">Pallets available</p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="table-like" id="agent-list">
+      {% for a in agents %}
+      <a href="{{ url_for('admin.shipping_agent_detail', aid=a.id) }}"
+         class="table-row agent-item"
+         data-status="{{ a.status }}"
+        >
+
+        <div>
+          Ship
+        </div>
+
+        <div>
+          <div>
+            <strong>{{ a.company }}</strong>
+            {% if a.status == 'Pending approval' %}
+            <span>NEEDS APPROVAL</span>
+            {% endif %}
+          </div>
+          <p class="muted">{{ a.contactName }} &middot; {{ a.city }}</p>
+          <p>
+            {% for s in a.services %}<span>{{ s }}</span>{% endfor %}
+          </p>
+        </div>
+
+        <div>
+          <p><strong>{{ a.containers|length }}</strong> container types &middot; <strong>{{ a.units|length }}</strong> unit types</p>
+          {% set total_cont = namespace(v=0) %}{% for c in a.containers %}{% set total_cont.v = total_cont.v + c.available %}{% endfor %}
+          <p class="muted">{{ total_cont.v }} containers in stock</p>
+          <p class="muted">Registered {{ a.registeredAt }}</p>
+        </div>
+
+        <div>
+          <span class="pill {% if a.status=='Active' %}badge{% endif %}"
+           >
+            {{ a.status }}
+          </span>
+        </div>
+      </a>
+      {% else %}
+      <div class="empty-card">
+        <p>Ship</p>
+        <p class="muted">No shipping agents registered yet.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterA(val, btn) {
+  document.querySelectorAll('.nav-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.agent-item').forEach(r => {
+    r.style.display = (val === 'all' || r.dataset.status === val) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

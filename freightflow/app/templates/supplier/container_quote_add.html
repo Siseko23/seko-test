@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace - <a href="{{ url_for('supplier.quote_requests') }}">Container quotes</a> - New</p>
+      <h1>Submit container quote</h1>
+      <p class="topbar-copy">Set your rate per container for a specific route. FreightFlow adds 10% - you are always paid exactly what you quote here.</p>
+    </div>
+  </div>
+
+  <div>
+    <form method="POST" action="{{ url_for('supplier.add_container_quote') }}">
+      <section class="panel">
+        <div class="panel-head"><h2>Route &amp; container type</h2></div>
+        <div class="stack">
+          <div>
+            <div>
+              <label class="field-label">Origin *</label>
+              <select name="origin" required>
+                <option value="">Select city</option>
+                {% for city in ['Durban','Cape Town','Johannesburg','Gqeberha','East London','Richards Bay','Pretoria'] %}
+                <option>{{ city }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Destination *</label>
+              <select name="destination" required>
+                <option value="">Select city</option>
+                {% for city in ['Johannesburg','Durban','Cape Town','Gqeberha','East London','Richards Bay','Pretoria','Polokwane'] %}
+                <option>{{ city }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label">Container type *</label>
+            <div id="ct-grid">
+              {% for ct, desc in [
+                ('20ft Standard','33 CBM - 21,500 kg SA'),
+                ('20ft Reefer','28 CBM - 16,000 kg - Cold'),
+                ('40ft Standard','67 CBM - 22,000 kg SA'),
+                ('40ft High Cube','76 CBM - 21,500 kg - HC'),
+              ] %}
+              <label class="ct-opt">
+                <input type="radio" name="containerType" value="{{ ct }}" {% if loop.first %}checked{% endif %}
+                  onchange="highlightCT(this)">
+                <div><strong>{{ ct }}</strong><p>{{ desc }}</p></div>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Your rate</h2></div>
+        <div class="stack">
+          <div>
+            <label class="field-label">Your rate per container (R) *</label>
+            <input type="number" name="ratePerContainer" id="rateInput" min="1000" step="500" required
+              placeholder="e.g. 20000"
+              oninput="calcPreview(this.value)"
+             >
+            <p class="muted">This is what you will be paid. Excludes port handling, demurrage, or customs unless stated in notes.</p>
+          </div>
+
+          <!-- Live price preview -->
+          <div id="price-preview">
+            <p>Price breakdown</p>
+            <div>
+              <span>Your quoted rate</span><strong id="prev-supplier">R 0</strong>
+            </div>
+            <div>
+              <span class="muted">FreightFlow platform fee (10%)</span><strong id="prev-fee">+ R 0</strong>
+            </div>
+            <div>
+              <span>Shipper sees</span><strong id="prev-shipper">R 0</strong>
+            </div>
+            <p class="muted">OK You receive <strong id="prev-you">R 0</strong> per container after invoice verification.</p>
+          </div>
+
+          <div>
+            <div>
+              <label class="field-label">Valid from *</label>
+              <input type="date" name="validFrom" required value="2026-04-01"
+               >
+            </div>
+            <div>
+              <label class="field-label">Valid to *</label>
+              <input type="date" name="validTo" required value="2026-06-30"
+               >
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label">Notes (optional)</label>
+            <textarea name="notes" rows="3" placeholder="e.g. Includes toll fees. Excludes port handling, demurrage, and customs charges. Rate subject to fuel review monthly."
+             ></textarea>
+          </div>
+        </div>
+      </section>
+
+      <div>
+        <a href="{{ url_for('supplier.quote_requests') }}" class="primary-button">Cancel</a>
+        <button type="submit" class="primary-button">Submit for approval →</button>
+      </div>
+      <p class="muted">Quotes are reviewed by the FreightFlow team within 1 business day.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function calcPreview(val) {
+  const rate = parseFloat(val) || 0;
+  const fee = Math.round(rate * 0.10);
+  const shipper = rate + fee;
+  document.getElementById('price-preview').style.display = rate > 0 ? 'block' : 'none';
+  document.getElementById('prev-supplier').textContent = 'R ' + rate.toLocaleString();
+  document.getElementById('prev-fee').textContent = '+ R ' + fee.toLocaleString();
+  document.getElementById('prev-shipper').textContent = 'R ' + shipper.toLocaleString();
+  document.getElementById('prev-you').textContent = 'R ' + rate.toLocaleString();
+}
+function highlightCT(radio) {
+  document.querySelectorAll('.ct-opt').forEach(l => {
+    l.style.borderColor = l.querySelector('input').checked ? 'var(--accent)' : 'var(--line)';
+    l.style.background  = l.querySelector('input').checked ? 'rgba(47,108,87,.06)' : '';
+  });
+}
+// Highlight default on load
+document.querySelector('.ct-opt input:checked') && highlightCT(document.querySelector('.ct-opt input:checked'));
+</script>
+{% endblock %}

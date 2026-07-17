@@ -1,0 +1,16 @@
+{% extends 'tms/base.html' %}
+{% block title %}EFT Verification — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head"><div><p class="eyebrow">Finance Control</p><h1>EFT Verification</h1><p class="lede">Review customer payment proof before releasing bookings to Operations.</p></div></section>
+<div class="filter-bar">
+  {% for status in ['Awaiting Verification','Verified','Rejected','All'] %}<a class="filter-chip {% if selected_status==status %}active{% endif %}" href="{{ url_for('tms.finance_payments', status=status) }}">{{ status }}</a>{% endfor %}
+</div>
+<section class="panel">
+  {% if payments %}
+  <div class="table-wrap"><table class="command-table"><thead><tr><th>Payment</th><th>Customer / Booking</th><th>Amount</th><th>Submitted</th><th>Proof</th><th>Status</th><th>Action</th></tr></thead><tbody>
+  {% for payment in payments %}{% set booking=payment.invoice.booking %}
+  <tr><td><strong>{{ payment.reference }}</strong><small>{{ payment.payment_method }}</small></td><td><strong>{{ booking.shipper.company_name }}</strong><small>{{ booking.ref }} · {{ booking.route }}</small></td><td>{{ zar(payment.amount) }}</td><td>{{ payment.received_at.strftime('%d %b %Y %H:%M') if payment.received_at else 'Not recorded' }}</td><td>{% if payment.proof_filename %}<a class="ghost-button" target="_blank" href="{{ url_for('tms.protected_upload', filename=payment.proof_filename) }}">View proof</a>{% else %}<span class="status-badge critical">Missing</span>{% endif %}</td><td><span class="status-badge {% if payment.status=='Verified' %}success{% elif payment.status=='Rejected' %}critical{% else %}warning{% endif %}">{{ payment.status }}</span></td><td>{% if payment.status=='Awaiting Verification' %}<form method="post" action="{{ url_for('tms.finance_payment_decision', payment_id=payment.id, decision='verify') }}" class="inline-action"><input name="notes" placeholder="Finance note"><button class="primary-button" type="submit">Verify</button></form><form method="post" action="{{ url_for('tms.finance_payment_decision', payment_id=payment.id, decision='reject') }}" class="inline-action"><input name="notes" placeholder="Reason required"><button class="danger-button" type="submit">Reject</button></form>{% else %}<small>Reviewed {{ payment.verified_at.strftime('%d %b %Y %H:%M') if payment.verified_at else '' }}</small>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<div class="empty-state"><h2>No payments found</h2><p>No EFT payments match this status.</p></div>{% endif %}
+</section>
+{% endblock %}

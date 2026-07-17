@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>FreightFlow Driver App</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+{% if google_maps_key %}<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_key }}"></script>{% endif %}
+
+  
+  
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/aura-command.css') }}?v=5"></head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="logo-mark">FF</div>
+  <div class="logo-sub">FreightFlow Driver</div>
+  <h1>Driver login</h1>
+  <p>Enter your phone number and PIN provided by your fleet manager</p>
+  <input class="login-input" id="l-phone" type="tel" placeholder="Phone number e.g. +27 82 555 0191"/>
+  <input class="login-input" id="l-pin" type="password" maxlength="4" placeholder="4-digit PIN"/>
+  <p id="l-error"></p>
+  <button class="login-btn" onclick="doLogin()">Log in</button>
+  <p>
+    Demo drivers:<br>
+    +27 82 555 0191 - PIN 1234 (Siphamandla Thusi)<br>
+    +27 73 555 0282 - PIN 2222 (Andile Khumalo)<br>
+    +27 61 555 0373 - PIN 3333 (Thabo Nkosi)<br>
+    +27 82 555 0464 - PIN 4444 (Pieter van Wyk)
+  </p>
+</div>
+
+<div id="app">
+  <!-- Status bar -->
+  <div class="status-bar">
+    <span><span class="status-dot"></span>GPS active - Durban, KZN</span>
+    <span id="clock">08:32</span>
+  </div>
+
+  <!-- Header -->
+  <div class="app-header">
+    <div>
+      <div>FreightFlow Driver</div>
+      <h1 id="driver-name">Siphamandla Thusi</h1>
+    </div>
+    <div class="avatar" id="driver-initials">ST</div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('job',this)">Active job</button>
+    <button class="tab" onclick="showTab('track',this)">Live tracking</button>
+    <button class="tab" onclick="showTab('scan',this)">QR scan</button>
+    <button class="tab" onclick="showTab('assist',this)">Assistance</button>
+    <button class="tab" onclick="showTab('profile',this)">Profile</button>
+  </div>
+
+  <!-- JOB TAB -->
+  <div class="screen active" id="tab-job">
+    <div class="tracking-active">
+      <span class="status-dot"></span>
+      <span id="tracking-status-text">Sharing location - updating every 3s</span>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Current booking</div>
+      <span class="badge badge-blue" id="job-status">In Transit</span>
+      <h2 id="job-ref">FFN-2026-0415</h2>
+      <p id="job-route">Durban → Johannesburg</p>
+      <p id="job-cargo">48 pallets - Electronics</p>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Collection address</div>
+      <p id="job-collection">12 Electron Rd, Durban North</p>
+      <p id="job-collect-contact">Contact: Sibongile Dlamini - +27 82 555 0123</p>
+      <button class="action-btn btn-blue" onclick="navigate('collection')">Map Navigate to collection</button>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Delivery address</div>
+      <p id="job-delivery">45 Commerce Crescent, Johannesburg DC</p>
+      <p id="job-delivery-contact">Contact: Receiving Clerk WH3 - +27 11 555 0987</p>
+      <div>
+        <p>Factory DC slot: 09:00-10:00 - Gate 3 - Ref: DC-JHB-20260415-009</p>
+      </div>
+      <button class="action-btn btn-blue" onclick="navigate('delivery')">Map Navigate to delivery</button>
+    </div>
+
+    <button class="action-btn btn-green" onclick="showTab('scan',document.querySelectorAll('.tab')[2])">Camera Scan QR to confirm collection</button>
+  </div>
+
+  <!-- TRACKING TAB -->
+  <div class="screen" id="tab-track">
+    <div class="card">
+      <div>
+        <div class="card-label">GPS coordinates</div>
+        <div class="coords" id="coord-display">-29.8587, 31.0218</div>
+      </div>
+      <div>
+        <div class="card-label">Speed</div>
+        <strong id="speed-display">0 km/h</strong>
+      </div>
+    </div>
+
+    <div id="map-container">
+      <div id="map-div">
+        <span>Map</span>
+        <p>Live map - Durban N3</p>
+        <p>Moving towards Johannesburg</p>
+      </div>
+      <div class="map-overlay" id="eta-display">ETA: ~4h 22min</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Location broadcast</div>
+      <div id="broadcast-log"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Shipper can see you</div>
+      <p>Ubuntu Retail Group is tracking this delivery in real time via the shipper portal. Your location updates every 3 seconds.</p>
+    </div>
+  </div>
+
+  <!-- QR SCAN TAB -->
+  <div class="screen" id="tab-scan">
+    <div class="card">
+      <div class="card-label">QR scan</div>
+      <p>Scan the waybill QR code at collection or delivery to confirm the event and update the booking status.</p>
+    </div>
+
+    <div id="qr-area">
+      <div class="qr-frame"><div class="qr-line"></div></div>
+      <span class="qr-label">Point camera at waybill QR code</span>
+    </div>
+
+    <div id="scan-result" class="card">
+      <p id="scan-result-text"></p>
+    </div>
+
+    <button class="action-btn btn-green" onclick="simulateScan('collect')">OK Simulate: Confirm collection</button>
+    <button class="action-btn btn-blue" onclick="simulateScan('deliver')">Cargo Simulate: Confirm delivery</button>
+    <button class="action-btn btn-ghost" onclick="simulateScan('pod')">Camera Capture POD photo</button>
+  </div>
+
+  <!-- ASSISTANCE TAB -->
+  <div class="screen" id="tab-assist">
+    <div class="card">
+      <div class="card-label">Emergency assistance</div>
+      <p>All assistance requests are routed through FreightFlow support. Your supplier and the support team are notified immediately.</p>
+    </div>
+
+    <div id="emergency-item-1" class="emergency-item" onclick="reportIssue('flat_tyre')">
+      <div class="emergency-icon">Tool</div>
+      <div><strong>Flat tyre</strong><p class="card">Request roadside tyre assistance</p></div>
+    </div>
+    <div class="emergency-item" onclick="reportIssue('breakdown')">
+      <div class="emergency-icon">Alert</div>
+      <div><strong>Vehicle breakdown</strong><p class="card">Engine, mechanical or electrical failure</p></div>
+    </div>
+    <div class="emergency-item" onclick="reportIssue('accident')">
+      <div class="emergency-icon">Warning</div>
+      <div><strong>Accident / collision</strong><p class="card">Report a road incident immediately</p></div>
+    </div>
+    <div class="emergency-item" onclick="reportIssue('fuel')">
+      <div class="emergency-icon">Fuel</div>
+      <div><strong>Out of fuel</strong><p class="card">Request fuel delivery or assistance</p></div>
+    </div>
+    <div class="emergency-item" onclick="reportIssue('gate_refusal')">
+      <div class="emergency-icon">Roadwork</div>
+      <div><strong>Gate refusal</strong><p class="card">Cannot gain entry at destination</p></div>
+    </div>
+    <div class="emergency-item" onclick="reportIssue('cargo_issue')">
+      <div class="emergency-icon">Cargo</div>
+      <div><strong>Cargo issue</strong><p class="card">Damage, shortage or wrong goods</p></div>
+    </div>
+
+    <div id="issue-sent" class="card">
+      <p id="issue-sent-text"></p>
+    </div>
+
+    <div>
+      Call FreightFlow 24/7 support: <a href="mailto:support@movement.com">support@movement.com</a>
+    </div>
+  </div>
+
+  <!-- PROFILE TAB -->
+  <div class="screen" id="tab-profile">
+    <div class="card">
+      <div id="profile-avatar">ST</div>
+      <h2 id="profile-name">Siphamandla Thusi</h2>
+      <p class="muted" id="profile-supplier">Kopano Linehaul</p>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Driver details</div>
+      <div>
+        <div><span>License</span><strong id="p-license">KZN-2891-A</strong></div>
+        <div><span>Type</span><strong id="p-lictype">Code 14 (EC)</strong></div>
+        <div><span>Expires</span><strong id="p-licexp">2027-08-15</strong></div>
+        <div><span>Vehicle</span><strong id="p-vehicle">Superlink - ND 482-991</strong></div>
+        <div><span>Phone</span><strong id="p-phone">+27 82 555 0191</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Performance</div>
+      <div>
+        <div><div id="p-rating">4.8*</div><div>Rating</div></div>
+        <div><div id="p-ontime">94%</div><div>On-time</div></div>
+        <div><div id="p-deliveries">142</div><div>Deliveries</div></div>
+      </div>
+    </div>
+
+    <button class="action-btn btn-ghost" onclick="logout()">Log out</button>
+  </div>
+</div>
+
+<script>
+// -- Demo driver data ----------------------------------------------------
+const DRIVERS = {
+  "+27 82 555 0191": { pin:"1234", id:"DRV-001", name:"Siphamandla Thusi", initials:"ST", supplier:"Kopano Linehaul", licenseNo:"KZN-2891-A", licenseType:"Code 14 (EC)", licenseExpiry:"2027-08-15", vehicleType:"Superlink", vehicleReg:"ND 482-991", phone:"+27 82 555 0191", rating:"4.8*", ontime:"94%", deliveries:"142",
+    booking:{ ref:"FFN-2026-0415", route:"Durban → Johannesburg", status:"In Transit", cargo:"48 pallets - Electronics",
+      collection:"12 Electron Rd, Durban North", collectContact:"Sibongile Dlamini - +27 82 555 0123",
+      delivery:"45 Commerce Crescent, Johannesburg DC", deliveryContact:"Receiving Clerk WH3 - +27 11 555 0987",
+      dc:"DC slot: 09:00-10:00 - Gate 3 - Ref: DC-JHB-20260415-009",
+      startLat:-29.8587, startLng:31.0218, endLat:-26.1952, endLng:28.0340 },
+  },
+  "+27 73 555 0282": { pin:"2222", id:"DRV-002", name:"Andile Khumalo", initials:"AK", supplier:"Kopano Linehaul", licenseNo:"KZN-3104-B", licenseType:"Code 10 (C)", licenseExpiry:"2026-12-01", vehicleType:"8-Ton Rigid", vehicleReg:"ND 331-042", phone:"+27 73 555 0282", rating:"4.5*", ontime:"91%", deliveries:"89",
+    booking:{ ref:"FFN-2026-0412", route:"Cape Town → Gqeberha", status:"Confirmed", cargo:"24 pieces - General freight",
+      collection:"Fresh Terminal, Cape Town Harbour", collectContact:"Jan van der Berg - +27 21 555 0456",
+      delivery:"22 Market Rd, Gqeberha", deliveryContact:"Store Manager - +27 41 555 0789",
+      dc:"", startLat:-33.9180, startLng:18.4230, endLat:-33.9600, endLng:25.6100 },
+  },
+  "+27 61 555 0373": { pin:"3333", id:"DRV-003", name:"Thabo Nkosi", initials:"TN", supplier:"Blue Crane Logistics", licenseNo:"GP-7823-C", licenseType:"Code 14 (EC)", licenseExpiry:"2025-06-30", vehicleType:"Horse & Trailer", vehicleReg:"GP 112-334", phone:"+27 61 555 0373", rating:"3.9*", ontime:"86%", deliveries:"57",
+    booking:{ ref:"FFN-2026-0408", route:"Johannesburg → Polokwane", status:"Delivered", cargo:"6 pieces - Steel",
+      collection:"Fabrication Park, 88 Industrial Rd, Johannesburg", collectContact:"Rudi Botha - +27 11 555 0321",
+      delivery:"Plot 14, Seshego Industrial, Polokwane", deliveryContact:"Site Foreman - +27 15 555 0654",
+      dc:"", startLat:-26.1952, startLng:28.0340, endLat:-23.8962, endLng:29.4486 },
+  },
+  "+27 82 555 0464": { pin:"4444", id:"DRV-004", name:"Pieter van Wyk", initials:"PW", supplier:"Highveld Haulage", licenseNo:"GP-5512-D", licenseType:"Code 14 (EC)", licenseExpiry:"2028-03-20", vehicleType:"Superlink", vehicleReg:"GP 664-220", phone:"+27 82 555 0464", rating:"4.9*", ontime:"97%", deliveries:"231",
+    booking:{ ref:"No active booking", route:"Standing by", status:"Available", cargo:"-",
+      collection:"-", collectContact:"-",
+      delivery:"-", deliveryContact:"-",
+      dc:"", startLat:-25.7461, startLng:28.1881, endLat:-25.7461, endLng:28.1881 },
+  },
+};
+
+let currentDriver = null;
+let socket = null;
+let gpsInterval = null;
+let simLat, simLng, simStep = 0;
+let driverMap = null, driverMarker = null;
+
+// -- Login ----------------------------------------------------------------
+function doLogin() {
+  const phone = document.getElementById('l-phone').value.trim();
+  const pin = document.getElementById('l-pin').value.trim();
+  const driver = DRIVERS[phone];
+  if (!driver || driver.pin !== pin) {
+    document.getElementById('l-error').textContent = 'Incorrect phone number or PIN. Please try again.';
+    return;
+  }
+  currentDriver = driver;
+  document.getElementById('l-error').textContent = '';
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  populateDriver(driver);
+  startGPS();
+  startClock();
+}
+
+function populateDriver(d) {
+  document.getElementById('driver-name').textContent = d.name;
+  document.getElementById('driver-initials').textContent = d.initials;
+  // Job tab
+  document.getElementById('job-ref').textContent = d.booking.ref;
+  document.getElementById('job-route').textContent = d.booking.route;
+  document.getElementById('job-status').textContent = d.booking.status;
+  document.getElementById('job-cargo').textContent = d.booking.cargo;
+  document.getElementById('job-collection').textContent = d.booking.collection;
+  document.getElementById('job-collect-contact').textContent = 'Contact: ' + d.booking.collectContact;
+  document.getElementById('job-delivery').textContent = d.booking.delivery;
+  document.getElementById('job-delivery-contact').textContent = 'Contact: ' + d.booking.deliveryContact;
+  // Profile tab
+  document.getElementById('profile-avatar').textContent = d.initials;
+  document.getElementById('profile-name').textContent = d.name;
+  document.getElementById('profile-supplier').textContent = d.supplier;
+  document.getElementById('p-license').textContent = d.licenseNo;
+  document.getElementById('p-lictype').textContent = d.licenseType;
+  document.getElementById('p-licexp').textContent = d.licenseExpiry;
+  document.getElementById('p-vehicle').textContent = d.vehicleType + ' - ' + d.vehicleReg;
+  document.getElementById('p-phone').textContent = d.phone;
+  document.getElementById('p-rating').textContent = d.rating;
+  document.getElementById('p-ontime').textContent = d.ontime;
+  document.getElementById('p-deliveries').textContent = d.deliveries;
+  // Init GPS start pos
+  simLat = d.booking.startLat;
+  simLng = d.booking.startLng;
+  initDriverMap(simLat, simLng);
+}
+
+function initDriverMap(lat, lng) {
+  if (typeof google === 'undefined') return;
+  const el = document.getElementById('map-div');
+  if (!el) return;
+  const pos = {lat: Number(lat), lng: Number(lng)};
+  if (!driverMap) {
+    driverMap = new google.maps.Map(el, {center: pos, zoom: 9, mapTypeControl:false, streetViewControl:false, fullscreenControl:false});
+    driverMarker = new google.maps.Marker({position: pos, map: driverMap, title: 'My truck'});
+  } else {
+    driverMarker.setPosition(pos);
+    driverMap.panTo(pos);
+  }
+}
+
+// -- GPS simulation -------------------------------------------------------
+function startGPS() {
+  // Connect socket to main Flask-SocketIO server
+  try {
+    socket = io(window.location.origin);
+    socket.on('connect', () => console.log('Socket connected'));
+  } catch(e) { console.log('Socket not available in standalone mode'); }
+
+  gpsInterval = setInterval(() => {
+    if (!currentDriver) return;
+    const d = currentDriver;
+    const latStep = (d.booking.endLat - d.booking.startLat) / 500;
+    const lngStep = (d.booking.endLng - d.booking.startLng) / 500;
+    simLat += latStep + (Math.random()-0.5)*0.0003;
+    simLng += lngStep + (Math.random()-0.5)*0.0003;
+    simStep++;
+
+    const speed = Math.floor(80 + Math.random()*40);
+    const coords = `${simLat.toFixed(4)}, ${simLng.toFixed(4)}`;
+
+    document.getElementById('coord-display').textContent = coords;
+    document.getElementById('speed-display').textContent = speed + ' km/h';
+    if (driverMap && driverMarker) {
+      const pos = {lat: Number(simLat), lng: Number(simLng)};
+      driverMarker.setPosition(pos);
+      driverMap.panTo(pos);
+    }
+
+    const etaMins = Math.max(0, 262 - simStep);
+    const etaH = Math.floor(etaMins/60), etaM = etaMins%60;
+    document.getElementById('eta-display').textContent = `ETA: ~${etaH}h ${etaM}min`;
+
+    const log = document.getElementById('broadcast-log');
+    const time = new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    log.innerHTML = `<span>[${time}]</span> ${coords} - ${speed}km/h\n` + log.innerHTML;
+
+    // Emit to server
+    if (socket && socket.connected) {
+      socket.emit('driver_location', {
+        driver_id: d.id, booking_ref: d.booking.ref,
+        lat: simLat, lng: simLng, speed: speed, timestamp: time
+      });
+    }
+  }, 3000);
+}
+
+// -- Clock ---------------------------------------------------------------
+function startClock() {
+  const tick = () => {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  };
+  tick(); setInterval(tick, 30000);
+}
+
+// -- Tabs ----------------------------------------------------------------
+function showTab(id, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+// -- Navigate ------------------------------------------------------------
+function navigate(type) {
+  const d = currentDriver;
+  if (!d) return;
+  const dest = type === 'collection' ? d.booking.collection : d.booking.delivery;
+  if (!dest) return;
+  const mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest);
+  window.location.href = mapsUrl;
+}
+
+// -- QR scan -------------------------------------------------------------
+async function simulateScan(type) {
+  const d = currentDriver;
+  if (!d) return;
+  const result = document.getElementById('scan-result');
+  const text = document.getElementById('scan-result-text');
+  result.style.display = 'block';
+  result.style.borderRadius = '14px';
+  result.style.padding = '.8rem';
+  text.textContent = 'Syncing scan with FreightFlow...';
+  text.style.color = '#1e40af';
+  result.style.background = '#dbeafe';
+  result.style.border = '1px solid #93c5fd';
+
+  try {
+    const res = await fetch('/api/driver/simulate-scan', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        driver_id: d.id,
+        driver_name: d.name,
+        booking_ref: d.booking.ref,
+        event: type
+      })
+    });
+    const payload = await res.json();
+    if (!res.ok || !payload.ok) throw new Error(payload.error || 'Scan could not be recorded');
+
+    d.booking.status = payload.status || d.booking.status;
+    result.style.background = '#dcfce7';
+    result.style.border = '1px solid #86efac';
+    text.textContent = 'OK ' + payload.message;
+    text.style.color = '#166534';
+
+    if (socket && socket.connected) {
+      socket.emit('qr_scan', { driver_id: d.id, booking_ref: d.booking.ref, event: type, status: d.booking.status });
+    }
+  } catch (err) {
+    result.style.background = '#fee2e2';
+    result.style.border = '1px solid #fecaca';
+    text.textContent = 'Warning ' + err.message;
+    text.style.color = '#991b1b';
+  }
+}
+
+// -- Assistance ----------------------------------------------------------
+function reportIssue(type) {
+  const labels = {
+    flat_tyre: 'Tool Flat tyre reported. FreightFlow roadside assistance has been notified. Your supplier has been alerted. ETA for assistance: 45-90 minutes.',
+    breakdown: 'Alert Breakdown reported. Support team notified. Please move to a safe location. Your GPS location has been shared with the assistance team.',
+    accident: 'Warning Incident reported. Emergency services may be required. FreightFlow support has been alerted with your GPS coordinates.',
+    fuel: 'Fuel Fuel assistance requested. Your location has been shared. A fuel delivery partner will be dispatched.',
+    gate_refusal: 'Roadwork Gate refusal reported. Supplier and shipper have been notified. Support will contact the receiving depot on your behalf.',
+    cargo_issue: 'Cargo Cargo issue reported. Please do not leave the vehicle. Supplier and FreightFlow support have been notified.',
+  };
+  const el = document.getElementById('issue-sent');
+  el.style.display = 'block';
+  el.style.background = '#dcfce7';
+  el.style.border = '1px solid #86efac';
+  el.style.borderRadius = '14px';
+  el.style.padding = '.8rem';
+  document.getElementById('issue-sent-text').textContent = labels[type];
+  if (socket && socket.connected && currentDriver) {
+    socket.emit('driver_issue', { driver_id: currentDriver.id, type: type, lat: simLat, lng: simLng });
+  }
+}
+
+// -- Logout ---------------------------------------------------------------
+function logout() {
+  clearInterval(gpsInterval);
+  if (socket) socket.disconnect();
+  currentDriver = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('l-phone').value = '';
+  document.getElementById('l-pin').value = '';
+}
+</script>
+</body>
+</html>

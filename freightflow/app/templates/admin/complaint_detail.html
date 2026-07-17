@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Admin - Complaints</p>
+      <h1>{{ complaint.ref }}</h1>
+      <p class="topbar-copy">{{ complaint.category }}
+        {% if complaint.booking %} - Booking {{ complaint.booking.ref }}{% endif %}
+        {% if complaint.supplier %} - {{ complaint.supplier.company_name }}{% endif %}
+      </p>
+    </div>
+    <div>
+      <span>
+        {{ complaint.status }}
+      </span>
+      <a href="{{ url_for('admin.complaints') }}" class="ghost-button">← Back</a>
+    </div>
+  </div>
+
+  <div class="grid two-up">
+
+    <!-- Left: complaint detail + actions -->
+    <div class="stack">
+
+      <!-- Original complaint -->
+      <section class="panel">
+        <div class="panel-head"><h2>Shipper's complaint</h2></div>
+        <div>
+          {{ complaint.description }}
+        </div>
+        {% if complaint.evidence_files %}
+        <div>
+          <p>Attached evidence:</p>
+          {% for f in complaint.evidence_files.split(',') %}
+          <p>Attachment {{ f.strip() }}</p>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <p class="muted">
+          Filed by <strong>{{ complaint.shipper.company_name or complaint.shipper.user.full_name }}</strong>
+          on {{ complaint.created_at.strftime('%d %b %Y at %H:%M') }}
+          - Priority: <strong>{{ complaint.priority }}</strong>
+          {% if complaint.dispute_amount %} - Dispute amount: <strong>R {{ '{:,.0f}'.format(complaint.dispute_amount) }}</strong>{% endif %}
+          {% if complaint.assigned_agent %} - Assigned to: <strong>{{ complaint.assigned_agent.full_name }}</strong>{% endif %}
+        </p>
+      </section>
+
+      <!-- Conversation thread -->
+      <section class="panel">
+        <div class="panel-head"><h2>Conversation thread</h2></div>
+        <div class="stack">
+          {% for m in complaint.messages %}
+          <div>
+            <div>
+              {% if m.sender_role=='shipper' %}Cargo{% elif m.sender_role=='support' %}Shield{% elif m.sender_role=='supplier' %}Truck{% else %}Settings{% endif %}
+            </div>
+            <div>
+              <div>
+                <strong>{{ m.sender_name }}</strong>
+                <span class="muted">{{ m.created_at.strftime('%d %b, %H:%M') }}</span>
+              </div>
+              <p>{{ m.text }}</p>
+            </div>
+          </div>
+          {% else %}
+          <p class="muted">No messages yet.</p>
+          {% endfor %}
+        </div>
+
+        {% if complaint.status not in ('Resolved','Closed') %}
+        <form method="POST">
+          <input type="hidden" name="action" value="reply"/>
+          <textarea name="message" rows="2" placeholder="Reply to the shipper..." required></textarea>
+          <button type="submit" class="primary-button">Send</button>
+        </form>
+        {% endif %}
+      </section>
+
+      <!-- Assign + escalate -->
+      {% if complaint.status not in ('Resolved','Closed') %}
+      <section class="panel">
+        <div class="panel-head"><h2>Triage</h2></div>
+        <div>
+          <form method="POST">
+            <input type="hidden" name="action" value="assign"/>
+            <select name="agent_id">
+              <option value="">Assign agent...</option>
+              {% for agent in support_agents %}
+              <option value="{{ agent.id }}" {% if complaint.assigned_agent_id==agent.id %}selected{% endif %}>{{ agent.full_name }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="ghost-button">Assign</button>
+          </form>
+          {% if complaint.priority != 'Critical' %}
+          <form method="POST" onsubmit="return confirm('Escalate this complaint to Critical priority?')">
+            <input type="hidden" name="action" value="escalate"/>
+            <button type="submit" class="ghost-button">Alert Escalate to Critical</button>
+          </form>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
+      <!-- Supplier response (if any) -->
+      {% if complaint.supplier_response %}
+      <section class="panel">
+        <div class="panel-head"><h2>Supplier response</h2></div>
+        <div>
+          {{ complaint.supplier_response }}
+        </div>
+        <p class="muted">
+          Responded {{ complaint.supplier_responded_at.strftime('%d %b %Y at %H:%M') if complaint.supplier_responded_at else '-' }}
+        </p>
+      </section>
+      {% endif %}
+
+      <!-- -- ACTION 1: Save admin notes / mark under review -- -->
+      {% if complaint.status not in ('Resolved', 'Closed') %}
+      <div class="action-panel">
+        <h3>Note Admin notes <span class="muted">(internal - not visible to shipper or supplier)</span></h3>
+        <form method="POST">
+          <textarea name="admin_notes" rows="4" placeholder="Document your review findings, decisions, or reasons for forwarding / not forwarding...">{{ complaint.admin_notes or '' }}</textarea>
+          <input type="hidden" name="action" value="update_notes"/>
+          <button type="submit" class="secondary-button">Save notes</button>
+        </form>
+      </div>
+
+      <!-- -- ACTION 2: Forward to supplier -- -->
+      {% if complaint.status not in ('Forwarded to Supplier', 'Supplier Responded') and complaint.supplier %}
+      <div class="action-panel">
+        <h3> Forward complaint to supplier</h3>
+        <p class="muted">
+          The supplier will be notified and asked to respond within 4 hours.
+          They will see the complaint description and category - <strong>not</strong> your internal notes.
+        </p>
+        <form method="POST" onsubmit="return confirm('Forward this complaint to {{ complaint.supplier.company_name }}? They will be notified immediately.')">
+          <textarea name="admin_notes" rows="3" placeholder="Optional: update your internal notes before forwarding...">{{ complaint.admin_notes or '' }}</textarea>
+          <input type="hidden" name="action" value="forward"/>
+          <button type="submit" class="primary-button">
+            Forward to {{ complaint.supplier.company_name }} →
+          </button>
+        </form>
+      </div>
+      {% elif not complaint.supplier %}
+      <div>
+        <p>Warning No supplier linked to this complaint - cannot forward. Link a booking or update manually.</p>
+      </div>
+      {% endif %}
+
+      <!-- -- ACTION 3: Resolve -- -->
+      {% if complaint.status in ('Forwarded to Supplier','Supplier Responded','Under Admin Review') %}
+      <div class="action-panel">
+        <h3>OK Resolve complaint</h3>
+        <form method="POST">
+          <textarea name="resolution_notes" rows="3" placeholder="Describe the resolution outcome - this will be shown to the shipper..." required></textarea>
+          <input type="hidden" name="action" value="resolve"/>
+          <button type="submit" class="primary-button">Mark as resolved</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <!-- -- ACTION 4: Close without resolution -- -->
+      <div class="action-panel">
+        <h3>Lock Close complaint</h3>
+        <p class="muted">Close without further action (e.g. duplicate, withdrawn, or no merit found).</p>
+        <form method="POST" onsubmit="return confirm('Close this complaint? This cannot be undone.')">
+          <input type="hidden" name="action" value="close"/>
+          <button type="submit" class="ghost-button">Close complaint</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <!-- Resolved state -->
+      {% if complaint.status in ('Resolved','Closed') %}
+      <div>
+        <p>
+          {% if complaint.status=='Resolved' %}OK Complaint resolved{% else %}Lock Complaint closed{% endif %}
+        </p>
+        {% if complaint.resolution_notes %}<p>{{ complaint.resolution_notes }}</p>{% endif %}
+        {% if complaint.resolved_at %}<p class="muted">{{ complaint.resolved_at.strftime('%d %b %Y at %H:%M') }}</p>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: meta sidebar -->
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Details</h2></div>
+        <div>
+          <div class="info-row"><span>Reference</span><strong>{{ complaint.ref }}</strong></div>
+          <div class="info-row"><span>Category</span><strong>{{ complaint.category }}</strong></div>
+          <div class="info-row"><span>Priority</span>
+            <strong>{{ complaint.priority }}</strong>
+          </div>
+          <div class="info-row"><span>Status</span><strong>{{ complaint.status }}</strong></div>
+          <div class="info-row"><span>Submitted</span><strong>{{ complaint.created_at.strftime('%d %b %Y, %H:%M') }}</strong></div>
+          {% if complaint.forwarded_at %}
+          <div class="info-row"><span>Forwarded</span><strong>{{ complaint.forwarded_at.strftime('%d %b %Y, %H:%M') }}</strong></div>
+          {% endif %}
+          {% if complaint.supplier_responded_at %}
+          <div class="info-row"><span>Supplier responded</span><strong>{{ complaint.supplier_responded_at.strftime('%d %b %Y, %H:%M') }}</strong></div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Shipper</h2></div>
+        <div class="info-row"><span>Company</span><strong>{{ complaint.shipper.company_name or '-' }}</strong></div>
+        <div class="info-row"><span>Email</span><strong>{{ complaint.shipper.user.email }}</strong></div>
+        <div class="info-row"><span>Phone</span><strong>{{ complaint.shipper.user.phone or '-' }}</strong></div>
+      </section>
+
+      {% if complaint.supplier %}
+      <section class="panel">
+        <div class="panel-head"><h2>Supplier</h2></div>
+        <div class="info-row"><span>Company</span><strong>{{ complaint.supplier.company_name }}</strong></div>
+        <div class="info-row"><span>Email</span><strong>{{ complaint.supplier.user.email }}</strong></div>
+        <div class="info-row"><span>Score</span><strong>{{ complaint.supplier.score }}/5</strong></div>
+        <div class="info-row"><span>Status</span><strong>{{ complaint.supplier.status }}</strong></div>
+      </section>
+      {% endif %}
+
+      {% if complaint.booking %}
+      <section class="panel">
+        <div class="panel-head"><h2>Linked booking</h2></div>
+        <div class="info-row"><span>Ref</span><strong>{{ complaint.booking.ref }}</strong></div>
+        <div class="info-row"><span>Route</span><strong>{{ complaint.booking.route }}</strong></div>
+        <div class="info-row"><span>Status</span><strong>{{ complaint.booking.status }}</strong></div>
+        <div class="info-row"><span>Value</span><strong>R {{ '{:,.0f}'.format(complaint.booking.quoted_value or 0) }}</strong></div>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

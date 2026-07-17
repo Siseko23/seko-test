@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace</p>
+      <h1>Driver chat</h1>
+      <p class="topbar-copy">Message your drivers directly about routes, delays, or DC slots.</p>
+    </div>
+  </div>
+
+  <div>
+    <!-- Driver list -->
+    <section class="panel">
+      {% for d in drivers %}
+      <a href="{{ url_for('supplier.chat_thread', driver_id=d.id) }}"
+        >
+        <strong>{{ d.name }}</strong>
+        {% if last_messages.get(d.id) %}
+        <p class="muted">{{ last_messages[d.id].text[:40] }}</p>
+        {% else %}
+        <p class="muted">No messages yet</p>
+        {% endif %}
+      </a>
+      {% else %}
+      <p class="muted">No drivers yet.</p>
+      {% endfor %}
+    </section>
+
+    <!-- Thread -->
+    <section class="panel">
+      {% if active_driver %}
+      <div class="panel-head"><h2>{{ active_driver.name }}</h2></div>
+      <div>
+        {% for m in messages %}
+        <div>
+          <p>{{ m.text }}</p>
+          <p>{{ m.created_at.strftime('%d %b, %H:%M') }}</p>
+        </div>
+        {% else %}
+        <p class="muted">No messages yet - say hello!</p>
+        {% endfor %}
+      </div>
+      <form method="POST" action="{{ url_for('supplier.chat_send', driver_id=active_driver.id) }}">
+        <input type="text" name="text" placeholder="Type a message..." required/>
+        <button type="submit" class="primary-button">Send</button>
+      </form>
+      {% else %}
+      <p class="muted">Select a driver to start chatting.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Operations workspace</p>
+      <h1>Driver logins</h1>
+      <p class="topbar-copy">Each driver uses their phone number + PIN to log into the driver app. Reset a PIN if a driver forgets theirs.</p>
+    </div>
+  </div>
+
+  <div class="table-like">
+    {% for d in drivers %}
+    <div class="table-row">
+      <div>
+        <strong>{{ d.name }}</strong>
+        <p class="muted">{{ d.phone or 'No phone on file' }}</p>
+        <p><strong>Email:</strong> {{ d.user.email if d.user else 'Account not linked' }}</p>
+      </div>
+      <div>
+        <p>Web password: <strong>driver123</strong></p>
+        <p>Legacy PIN: <strong>{{ d.pin }}</strong></p>
+        <p class="muted">{{ d.status }}</p>
+      </div>
+      <form method="POST" action="{{ url_for('supplier.reset_driver_pin', driver_id=d.id) }}" onsubmit="return confirm('Generate a new PIN for {{ d.name }}?')">
+        <button type="submit" class="ghost-button">Refresh Reset PIN</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="muted">No drivers added yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

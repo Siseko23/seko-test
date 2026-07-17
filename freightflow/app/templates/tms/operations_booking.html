@@ -1,0 +1,75 @@
+{% extends 'tms/base.html' %}
+{% block title %}Job Oversight — {{ booking.ref }}{% endblock %}
+{% block body %}
+<section class="command-page-head"><div><p class="eyebrow">Job Oversight</p><h1>{{ booking.ref }}</h1><p class="lede">{{ booking.shipper.company_name }} · {{ booking.route }}</p></div><span class="status-badge info">{{ booking.status }}</span></section>
+<div class="grid">
+  <section class="panel span6"><div class="panel-head"><div><p class="eyebrow">Customer Instruction</p><h2>Shipment</h2></div></div><dl class="detail-list"><div><dt>Collection</dt><dd>{{ booking.collection_address }}, {{ booking.collection_city }}</dd></div><div><dt>Delivery</dt><dd>{{ booking.delivery_address }}, {{ booking.delivery_city }}</dd></div><div><dt>Cargo</dt><dd>{{ booking.commodity }} · {{ booking.pieces }} units</dd></div><div><dt>Schedule</dt><dd>{{ booking.collection_date }} → {{ booking.delivery_date }}</dd></div><div><dt>Payment</dt><dd>{{ booking.invoice.status if booking.invoice else 'Missing' }} · {{ zar(booking.quoted_value) }}</dd></div></dl></section>
+  <section class="panel span6"><div class="panel-head"><div><p class="eyebrow">Load Intelligence</p><h2>Capacity requirement</h2></div></div>{% if booking.intelligence %}<dl class="detail-list"><div><dt>Volume</dt><dd>{{ booking.intelligence.volume_m3 }} m³</dd></div><div><dt>Actual weight</dt><dd>{{ booking.intelligence.actual_weight_kg }} kg</dd></div><div><dt>Volumetric</dt><dd>{{ booking.intelligence.volumetric_weight_kg }} kg</dd></div><div><dt>Chargeable</dt><dd>{{ booking.intelligence.chargeable_weight_kg }} kg</dd></div><div><dt>Recommended</dt><dd>{{ booking.intelligence.recommended_trailer }}</dd></div></dl>{% endif %}</section>
+
+  {% if booking.status in ['Awaiting Operations Review','Accepted - Awaiting Assignment','Information Requested','Pending Dispatch','Confirmed'] %}
+  <section class="panel span12 assignment-command">
+    <div class="panel-head"><div><p class="eyebrow">Accept & Assign</p><h2>Commit resources</h2><p>Operations accepts the paid job and assigns the driver, horse and trailer in one action.</p></div></div>
+    <form method="post" class="assignment-form">
+      <input type="hidden" name="action" value="accept_assign">
+      {% if candidates %}
+      <div class="candidate-grid">
+        {% for c in candidates %}
+        <label class="assignment-candidate {% if c.is_return_trip %}return-candidate{% endif %}">
+          <input type="radio" name="candidate_token" value="{{ c.token }}" required {% if loop.first %}checked{% endif %}>
+          <span class="candidate-select"></span>
+          <div class="candidate-head"><div><p class="eyebrow">{% if c.is_return_trip %}Return Trip Candidate{% else %}Available Combination{% endif %}</p><h3>{{ c.vehicle.reg_number }}</h3></div><strong class="match-score">{{ c.score }}%</strong></div>
+          <div class="candidate-route"><span>{{ c.projected_city }}</span><iconify-icon icon="solar:arrow-right-linear"></iconify-icon><span>{{ booking.collection_city }}</span></div>
+          <dl class="candidate-facts">
+            <div><dt>Driver</dt><dd>{{ c.driver.name }}</dd></div>
+            <div><dt>Trailer</dt><dd>{{ c.trailer.asset_number ~ ' · ' ~ c.trailer.trailer_type if c.trailer else c.vehicle.vehicle_type }}</dd></div>
+            <div><dt>Available</dt><dd>{{ c.available_at.strftime('%d %b %Y %H:%M') if c.available_at else 'Now' }}</dd></div>
+            <div><dt>Deadhead</dt><dd>{{ c.distance_km }} km</dd></div>
+            <div><dt>Weight fit</dt><dd>{{ c.weight_util }}%</dd></div>
+            <div><dt>Volume fit</dt><dd>{{ c.volume_util }}%</dd></div>
+          </dl>
+          {% if c.is_return_trip %}<p class="candidate-note">Completes an existing trip near this pickup and can be chained as the next assignment.</p>{% endif %}
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state"><h3>No compatible fleet combination</h3><p>No horse, trailer and driver combination currently matches the cargo capacity, route, schedule, maintenance and compliance rules.</p></div>
+      {% endif %}
+
+      {% if assignment_analysis.rejected %}
+      <section class="assignment-diagnostics">
+        <div class="panel-head"><div><p class="eyebrow">Assignment Diagnostics</p><h3>Why combinations were rejected</h3><p>Operations can now see the exact constraint blocking each combination instead of a generic empty result.</p></div></div>
+        {% if assignment_analysis.reason_counts %}
+        <div class="review-grid assignment-summary">
+          {% for reason, count in assignment_analysis.reason_counts %}
+          <article><span>{{ reason }}</span><strong>{{ count }}</strong></article>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="rejected-candidate-list">
+          {% for c in assignment_analysis.rejected[:16] %}
+          <article class="rejected-candidate">
+            <div>
+              <p class="eyebrow">{% if c.is_return_trip %}Projected / Return Trip{% else %}Fleet Combination{% endif %}</p>
+              <h4>{{ c.vehicle.reg_number if c.vehicle else 'No vehicle' }}{% if c.trailer %} · {{ c.trailer.asset_number }}{% endif %}{% if c.driver %} · {{ c.driver.name }}{% endif %}</h4>
+            </div>
+            <ul>
+              {% for reason in c.reasons %}<li>{{ reason }}</li>{% endfor %}
+            </ul>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+      <div class="form-grid"><div class="field full"><label>Operations note</label><textarea name="decision_note" rows="3" placeholder="Assignment or collection instructions"></textarea></div>
+      {% if candidates %}<div class="field full"><button class="primary-button" type="submit">Accept Job & Assign Selected Combination <iconify-icon icon="solar:arrow-right-linear"></iconify-icon></button></div>{% endif %}</div>
+    </form>
+  </section>
+  <section class="panel span6"><form method="post"><input type="hidden" name="action" value="request_info"><div class="field"><label>Request information</label><textarea name="decision_note" rows="3" required></textarea></div><button class="ghost-button" type="submit">Send Request</button></form></section>
+  <section class="panel span6"><form method="post"><input type="hidden" name="action" value="reject"><div class="field"><label>Rejection reason</label><textarea name="decision_note" rows="3" required></textarea></div><button class="danger-button" type="submit">Reject Job</button></form></section>
+  {% else %}
+  <section class="panel span12"><div class="panel-head"><div><p class="eyebrow">Assignment Status</p><h2>{{ booking.status }}</h2></div></div>{% if booking.driver %}<div class="review-grid"><article><span>Driver</span><strong>{{booking.driver.name}}</strong></article><article><span>Horse</span><strong>{{booking.vehicle.reg_number if booking.vehicle else '—'}}</strong></article><article><span>Trailer</span><strong>{{booking.fleet_assignment.trailer.asset_number if booking.fleet_assignment and booking.fleet_assignment.trailer else 'Rigid / none'}}</strong></article></div>{% endif %}</section>
+  {% endif %}
+
+  {% if booking.collection_evidence %}<section class="panel span12"><div class="panel-head"><div><p class="eyebrow">Cargo Control</p><h2>QR / Waybill token</h2></div></div><div class="qr">{{ qr_svg(booking.collection_evidence.qr_token, 120) | safe }}</div><p>Customer prints the QR-coded cargo label. Driver scans this at collection. <a href="{{ url_for('supplier.legacy_supplier_waybill', ref=booking.ref) }}">View waybill</a></p></section>{% endif %}
+</div>
+{% endblock %}

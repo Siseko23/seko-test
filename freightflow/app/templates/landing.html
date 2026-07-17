@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FreightFlow Operations</title>
+  <meta name="description" content="Book transport, dispatch vehicles, track deliveries and control logistics operations in one platform.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/landing-aura.css') }}?v=3">
+</head>
+<body>
+<header class="ff-nav">
+  <div class="ff-container ff-nav-inner">
+    <a class="ff-logo" href="{{ url_for('public.index') }}">FREIGHT<span>[FLOW]</span></a>
+    <nav class="ff-links" aria-label="Primary navigation">
+      <a href="#solutions">Solutions</a><a href="#how">How it works</a><a href="#technology">Fleet technology</a><a href="{{ url_for('auth.login') }}">Customer portal</a><a href="{{ url_for('auth.login') }}">Driver app</a><a href="#contact">Contact</a>
+    </nav>
+    <div class="ff-nav-actions"><a class="ff-btn ff-btn-light" href="{{ url_for('auth.login') }}">Sign in →</a><a class="ff-btn ff-btn-primary" href="{{ url_for('auth.register') }}">Book transport →</a></div>
+  </div>
+</header>
+<main>
+<section class="ff-hero">
+  <img class="ff-hero-image" src="{{ url_for('static', filename='img/ffn-warehouse-hero.png') }}" alt="Freight truck and warehouse loading operation">
+  <div class="ff-hero-overlay"></div><div class="ff-grid-noise"></div>
+  <div class="ff-container ff-hero-content">
+    <div class="ff-eyebrow">End to end. One platform.</div>
+    <h1>Smarter transport.<br>Complete operational<br>control.</h1>
+    <p class="ff-hero-copy">Book transport, dispatch vehicles, track deliveries, manage digital paperwork and control customer payments in one connected logistics platform.</p>
+    <div class="ff-hero-actions"><a class="ff-btn ff-btn-primary" href="{{ url_for('auth.register') }}">Book transport →</a><a class="ff-btn ff-btn-light" href="{{ url_for('auth.login') }}">Sign in →</a></div>
+  </div>
+  <div class="ff-trust"><div class="ff-container ff-trust-grid">
+    <div class="ff-trust-item"><b class="ff-trust-icon">01</b><span>Live fleet<br>visibility</span></div><div class="ff-trust-item"><b class="ff-trust-icon">02</b><span>Digital<br>waybills</span></div><div class="ff-trust-item"><b class="ff-trust-icon">03</b><span>Return-load<br>optimisation</span></div><div class="ff-trust-item"><b class="ff-trust-icon">04</b><span>Fleet capacity<br>planning</span></div><div class="ff-trust-item"><b class="ff-trust-icon">05</b><span>POD<br>automation</span></div><div class="ff-trust-item"><b class="ff-trust-icon">06</b><span>Customer credit<br>management</span></div>
+  </div></div>
+</section>
+<section id="how" class="ff-section ff-section-white">
+  <div class="ff-container"><div class="ff-section-head"><div><div class="ff-kicker">How it works</div><h2 class="ff-title">From request to proof of delivery.</h2></div><p class="ff-section-intro">A controlled transport workflow keeps every booking, vehicle assignment, route update, document and payment connected.</p></div>
+  <div class="ff-steps"><article class="ff-step"><div class="ff-step-no">01</div><h3>Book transport</h3><p>Enter the route, cargo profile, collection time and delivery requirements.</p></article><article class="ff-step"><div class="ff-step-no">02</div><h3>Accept quotation</h3><p>Operations reviews capacity, calculates the price and sends the quotation.</p></article><article class="ff-step"><div class="ff-step-no">03</div><h3>Vehicle assigned</h3><p>A compliant driver, horse and compatible trailer are dispatched.</p></article><article class="ff-step"><div class="ff-step-no">04</div><h3>Track delivery</h3><p>Operational milestones and live location updates remain visible throughout the trip.</p></article><article class="ff-step"><div class="ff-step-no">05</div><h3>Receive documents</h3><p>Waybill, POD, service pack and invoice are delivered through the customer portal.</p></article></div></div>
+</section>
+<section id="solutions" class="ff-section">
+  <div class="ff-container"><div class="ff-section-head"><div><div class="ff-kicker">Platform modules</div><h2 class="ff-title">One command system. Every department.</h2></div><p class="ff-section-intro">Customer bookings connect directly to Operations, drivers, fleet, finance, credit control and customer service.</p></div>
+  <div class="ff-modules">
+    <a class="ff-module" href="{{ url_for('auth.register') }}"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div><div class="ff-module-copy"><strong>Customer<br>bookings</strong><span class="ff-module-arrow">→</span></div></a>
+    <a class="ff-module" href="{{ url_for('auth.login') }}"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div><div class="ff-module-copy"><strong>Operations<br>control tower</strong><span class="ff-module-arrow">→</span></div></a>
+    <a class="ff-module" href="{{ url_for('auth.login') }}"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div><div class="ff-module-copy"><strong>Driver<br>app</strong><span class="ff-module-arrow">→</span></div></a>
+    <a class="ff-module" href="{{ url_for('auth.login') }}"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div><div class="ff-module-copy"><strong>Fleet<br>management</strong><span class="ff-module-arrow">→</span></div></a>
+    <a class="ff-module" href="{{ url_for('auth.login') }}"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div><div class="ff-module-copy"><strong>Finance &<br>credit</strong><span class="ff-module-arrow">→</span></div></a>
+    <a class="ff-module" href="{{ url_for('auth.login') }}"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div><div class="ff-module-copy"><strong>Complaints<br>& claims</strong><span class="ff-module-arrow">→</span></div></a>
+  </div></div>
+</section>
+<section id="technology" class="ff-section ff-section-navy"><div class="ff-container ff-tech-layout"><div class="ff-tech-copy"><div class="ff-kicker">Fleet technology</div><h2>Capacity built around real assets.</h2><div class="ff-tech-list"><div class="ff-tech-item"><b>01</b><div><strong>Horses and trailers separated</strong><p>Powered units and trailer assets are scheduled independently for flexible equipment combinations.</p></div></div><div class="ff-tech-item"><b>02</b><div><strong>Projected capacity</strong><p>Availability accounts for active, assigned, unassigned, reserved and maintenance-blocked jobs.</p></div></div><div class="ff-tech-item"><b>03</b><div><strong>Return-load intelligence</strong><p>Each truck searches for suitable jobs within 200 km of its projected drop-off location.</p></div></div><div class="ff-tech-item"><b>04</b><div><strong>Maintenance and compliance</strong><p>Unsafe or non-compliant assets are automatically removed from operational capacity.</p></div></div></div></div><div class="ff-tech-media"><div class="vehicle-asset-placeholder" aria-hidden="true"><iconify-icon icon="solar:truck-linear"></iconify-icon></div></div></div></section>
+<section id="contact" class="ff-cta"><div class="ff-container ff-cta-inner"><h2>Ready to move your next load?</h2><div class="ff-cta-actions"><a class="ff-btn ff-btn-primary" href="{{ url_for('auth.register') }}">Create customer account →</a><a class="ff-btn ff-btn-dark" href="{{ url_for('auth.register') }}">Book transport →</a></div></div></section>
+</main>
+<footer class="ff-footer"><div class="ff-container ff-footer-inner"><a class="ff-logo" href="{{ url_for('public.index') }}">FREIGHT<span>[FLOW]</span></a><small>© 2026 FreightFlow Operations · Built for uninterrupted movement</small></div></footer>
+</body></html>

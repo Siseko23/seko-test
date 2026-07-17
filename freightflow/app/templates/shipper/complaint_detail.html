@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack page-space">
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Customer portal - Complaints</p>
+      <h1>{{ complaint.ref }}</h1>
+      <p class="topbar-copy">{{ complaint.category }}{% if complaint.booking %} - Booking {{ complaint.booking.ref }}{% endif %}</p>
+    </div>
+    <span>
+      {{ complaint.status }}
+    </span>
+  </div>
+
+  <div class="grid two-up">
+    <!-- Timeline -->
+    <section class="panel">
+      <div class="panel-head"><h2>Complaint timeline</h2></div>
+      <div class="stack">
+
+        <!-- Step 1: Submitted -->
+        <div>
+          <div>1</div>
+          <div>
+            <strong>Complaint submitted</strong>
+            <p class="muted">{{ complaint.created_at.strftime('%d %b %Y at %H:%M') }}</p>
+            <p>{{ complaint.description }}</p>
+            {% if complaint.evidence_files %}
+            <p>Attachment Evidence attached: {{ complaint.evidence_files.replace(',', ', ') }}</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Step 2: Admin review -->
+        <div>
+          <div>2</div>
+          <div>
+            <strong>Admin review</strong>
+            {% if complaint.status == 'Submitted' %}
+            <p class="muted">Awaiting review - our team will respond within 2 hours.</p>
+            {% else %}
+            <p class="muted">Under review by FreightFlow support team.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Step 3: Escalated to Operations -->
+        <div>
+          <div>3</div>
+          <div>
+            <strong>Escalated to Operations</strong>
+            {% if complaint.forwarded_at %}
+            <p class="muted">Forwarded {{ complaint.forwarded_at.strftime('%d %b %Y at %H:%M') }}. Supplier has 4 hours to respond.</p>
+            {% else %}
+            <p class="muted">Admin will forward once review is complete.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Step 4: Supplier response -->
+        <div>
+          <div>4</div>
+          <div>
+            <strong>Supplier response received</strong>
+            {% if complaint.supplier_response %}
+            <p class="muted">Responded {{ complaint.supplier_responded_at.strftime('%d %b %Y at %H:%M') if complaint.supplier_responded_at else '' }}</p>
+            <p>{{ complaint.supplier_response }}</p>
+            {% else %}
+            <p class="muted">Awaiting Operations response.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Step 5: Resolution -->
+        <div>
+          <div>5</div>
+          <div>
+            <strong>Resolution</strong>
+            {% if complaint.resolution_notes %}
+            <p>{{ complaint.resolution_notes }}</p>
+            {% if complaint.resolved_at %}<p class="muted">Resolved {{ complaint.resolved_at.strftime('%d %b %Y at %H:%M') }}</p>{% endif %}
+            {% else %}
+            <p class="muted">Admin will mediate and communicate the outcome here.</p>
+            {% endif %}
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    {% if complaint.messages %}
+    <section class="panel">
+      <div class="panel-head"><h2>Messages</h2></div>
+      <div class="stack">
+        {% for m in complaint.messages %}
+        <div>
+          <div>
+            {% if m.sender_role=='shipper' %}Person{% elif m.sender_role=='support' %}Shield{% else %}Settings{% endif %}
+          </div>
+          <div>
+            <div>
+              <strong>{{ m.sender_name }}</strong>
+              <span class="muted">{{ m.created_at.strftime('%d %b, %H:%M') }}</span>
+            </div>
+            <p>{{ m.text }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if complaint.status not in ('Resolved','Closed') %}
+      <form method="POST" action="{{ url_for('shipper.complaint_reply', ref=complaint.ref) }}">
+        <textarea name="message" rows="2" placeholder="Add more information or ask a question..." required></textarea>
+        <button type="submit" class="primary-button">Send</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- Sidebar -->
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Complaint summary</h2></div>
+        <div class="stack">
+          <div class="summary-row"><span>Reference</span><strong>{{ complaint.ref }}</strong></div>
+          <div class="summary-row"><span>Category</span><strong>{{ complaint.category }}</strong></div>
+          <div class="summary-row"><span>Priority</span>
+            <strong>{{ complaint.priority }}</strong>
+          </div>
+          <div class="summary-row"><span>Status</span>
+            <strong>{{ complaint.status }}</strong>
+          </div>
+          <div class="summary-row"><span>Submitted</span><strong>{{ complaint.created_at.strftime('%d %b %Y') }}</strong></div>
+          {% if complaint.booking %}
+          <div class="summary-row"><span>Booking</span><strong>{{ complaint.booking.ref }}</strong></div>
+          {% endif %}
+        </div>
+      </section>
+
+      <div>
+        <p>Lock Your protection</p>
+        <p class="muted">Your complaint is handled exclusively through FreightFlow. Supplier and driver contact details are never shared with you - all mediation is done by our support team.</p>
+      </div>
+
+      <div>
+        <p>Support contact</p>
+        <p class="muted">Email: <a href="mailto:support@freightflow.co.za">support@freightflow.co.za</a></p>
+        <p class="muted">Response: 2 hrs (business) - 15 min (critical)</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

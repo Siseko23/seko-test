@@ -1,0 +1,31 @@
+{% extends 'tms/base.html' %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+{% endblock %}
+{% block body %}
+<div class="top"><div><h1>Live Fleet Map</h1><div class="sub">Exact truck locations are restricted to authorised Operations staff.</div></div><div><span id="connectionState" class="badge">Connecting…</span></div></div>
+<div class="card"><div id="fleetMap"></div></div>
+<div class="card"><table class="table"><thead><tr><th>Truck</th><th>Driver</th><th>Job</th><th>Stage</th><th>Speed</th><th>Last seen</th></tr></thead><tbody id="fleetRows"></tbody></table></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+const map=L.map('fleetMap').setView([-30.5595,22.9375],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const markers=new Map(); const rows=new Map();
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function upsert(x){
+ if(x.lat==null||x.lng==null)return;
+ const key=x.booking; const text=`<b>${safe(x.truck||'Truck')}</b><br>${safe(x.driver||'Driver')}<br>${safe(x.booking)} · ${safe(x.stage||'Active')}<br>${Math.round(x.speed||0)} km/h`;
+ if(markers.has(key)) markers.get(key).setLatLng([x.lat,x.lng]).setPopupContent(text); else markers.set(key,L.marker([x.lat,x.lng]).addTo(map).bindPopup(text));
+ rows.set(key,x); renderRows();
+}
+function renderRows(){const body=document.getElementById('fleetRows');const values=[...rows.values()];body.innerHTML=values.map(x=>`<tr><td><b>${safe(x.truck)}</b></td><td>${safe(x.driver)}</td><td>${safe(x.booking)}</td><td><span class="badge green">${safe(x.stage)}</span></td><td>${Math.round(x.speed||0)} km/h</td><td>${safe(x.last_seen||'Waiting for GPS')}</td></tr>`).join('')||'<tr><td colspan="6">No active tracking sessions. Start a driver job to activate live tracking.</td></tr>'}
+async function refresh(){try{const r=await fetch('{{url_for('tms.live_fleet_api')}}',{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error(r.status);(await r.json()).forEach(upsert)}catch(e){console.warn('Fleet refresh failed',e)}}
+const state=document.getElementById('connectionState');
+try{const socket=io({transports:['websocket','polling']});socket.on('connect',()=>{state.textContent='Live';state.className='badge green';socket.emit('join_operations')});socket.on('disconnect',()=>{state.textContent='Reconnecting';state.className='badge amber'});socket.on('fleet_location',upsert)}catch(e){state.textContent='Polling';}
+refresh();setInterval(refresh,15000);
+</script>
+{% endblock %}

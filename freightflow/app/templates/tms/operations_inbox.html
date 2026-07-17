@@ -1,0 +1,77 @@
+{% extends 'tms/base.html' %}
+{% block title %}Operations Inbox — FreightFlow{% endblock %}
+{% block body %}
+<section class="command-page-head">
+  <div>
+    <p class="eyebrow">Action Control</p>
+    <h1>Operations Inbox</h1>
+    <p class="lede">One prioritised queue for bookings, dispatch exceptions, payments, documents, return loads, complaints and fleet risk.</p>
+  </div>
+  <a class="ghost-button" href="{{ url_for('tms.control_tower') }}">Back to Control Tower</a>
+</section>
+
+<section class="metric-strip metric-strip-four">
+  <article><span>Total Actions</span><strong>{{ summary.total }}</strong><small>All open command items</small></article>
+  <article><span>Critical</span><strong>{{ summary.critical }}</strong><small>Immediate intervention</small></article>
+  <article><span>High Priority</span><strong>{{ summary.high }}</strong><small>Resolve next</small></article>
+  <article><span>Due / Overdue</span><strong>{{ summary.due_today }}</strong><small>Due today or earlier</small></article>
+</section>
+
+<section class="panel inbox-filter-panel">
+  <form method="get" class="inbox-filter-form">
+    <div class="form-field inbox-search-field">
+      <label for="inbox-search">Search actions</label>
+      <input id="inbox-search" name="q" value="{{ query }}" placeholder="Booking, customer, route or issue">
+    </div>
+    <div class="form-field">
+      <label for="priority-filter">Priority</label>
+      <select id="priority-filter" name="priority">
+        {% for value in ['All','Critical','High','Medium','Low'] %}<option value="{{ value }}" {% if active_priority==value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="category" value="{{ active_category }}">
+    <button class="primary-button" type="submit">Apply Filters</button>
+    <a class="ghost-button" href="{{ url_for('tms.operations_inbox') }}">Reset</a>
+  </form>
+  <nav class="inbox-category-tabs" aria-label="Inbox categories">
+    {% for category in categories %}
+      <a class="inbox-category-tab {% if active_category==category %}active{% endif %}" href="{{ url_for('tms.operations_inbox', category=category, priority=active_priority, q=query) }}">
+        <span>{{ category }}</span><strong>{{ counts[category] }}</strong>
+      </a>
+    {% endfor %}
+  </nav>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><p class="eyebrow">{{ active_category }} Queue</p><h2>{{ items|length }} action{{ '' if items|length==1 else 's' }}</h2></div>
+  </div>
+  <div class="command-inbox-list">
+    {% for item in items %}
+      <article class="command-inbox-item priority-{{ item.priority|lower }}">
+        <div class="command-inbox-priority"><span>{{ item.priority }}</span></div>
+        <div class="command-inbox-content">
+          <div class="command-inbox-meta">
+            <span class="status-badge info">{{ item.category }}</span>
+            {% if item.booking %}<span>{{ item.booking.ref }}</span>{% endif %}
+            <time>{{ item.created_at.strftime('%d %b %Y · %H:%M') if item.created_at else 'Recently' }}</time>
+          </div>
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.detail }}</p>
+          {% if item.due_at %}<small class="command-inbox-due">Due {{ item.due_at.strftime('%d %b %Y · %H:%M') }}</small>{% endif %}
+        </div>
+        <div class="command-inbox-actions">
+          <a class="primary-button" href="{{ item.url }}">Open Action</a>
+          {% if item.source=='task' %}
+            <form method="post" action="{{ url_for('tms.close_operations_task', task_id=item.key.split('-')[-1]|int) }}">
+              <button class="ghost-button" type="submit">Mark Closed</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <div class="empty-state"><h3>Queue clear</h3><p>No actions match the selected category and priority.</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
